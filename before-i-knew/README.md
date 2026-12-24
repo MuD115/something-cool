@@ -165,7 +165,8 @@ from Act One, the night you've had decides the road. Only when it hasn't is ther
 1. **The Witness.** You look back through the camera's photographs, then walk east, past
    the last gardens, towards the sun.
 2. **The Last Farewell.** Ahmad brought home and buried under the vine, with the line from his
-   journal if you have it (there's a variant for a negotiation that went badly).
+   journal if you have it (there's a variant for a negotiation that went badly). If Maher took
+   the lighter as his price, he comes out to meet you; Abu Yazan asks after it at the grave.
 3. **The Tunnel.** Down into the dark under the farms, the crank torch's light shrinking.
 4. **The One Who Remains.** The basement classroom at dawn: a boy's question, and you write
    the date on the board, stroke by stroke.
@@ -174,6 +175,9 @@ from Act One, the night you've had decides the road. Only when it hasn't is ther
 
 Every ending closes on the same words: *The characters are fictional. The siege was real.*
 Endings aren't ranked, and nothing counts how many you've seen.
+
+People remember. Neighbours you helped greet you by it at night and at dawn, and if you knocked
+on Um Said's door, she is at it in the morning.
 
 Your choices set the story state that later acts build on: compassion, courage, isolation,
 the children and the path. It's saved in the browser.
@@ -186,6 +190,8 @@ the children and the path. It's saved in the browser.
   open the printed URL. Run `python3 build.py` to rebuild the single file.
 - **A release:** `python3 release.py` rebuilds, then gathers the single file, a plain
   `README.txt` and the screenshots in `release/shots/` into `release/before-i-knew.zip`.
+- **The trailer:** [`tools/trailer/`](tools/trailer) records its shots from the game, plays its
+  score and cuts the two together (`node tools/trailer/make.mjs <folder>`; needs ffmpeg).
 
 | Action | Keys | Gamepad |
 | --- | --- | --- |
@@ -197,16 +203,17 @@ the children and the path. It's saved in the browser.
 | Interact | E or Enter | X |
 | Switch tool | Q or Tab | Y |
 | Use tool (tap F for the torch, hold F to crank it) | F | RB |
-| Choose | 1 / 2 / 3, or click | |
+| Choose | 1 / 2 / 3, arrows and Enter, or click | stick / d-pad, then A |
 | Next line (hold to keep skipping) | X or Backspace | LT |
-| Menu | Esc or P | Start |
+| Menu | Esc or P | Start (stick or d-pad to move, A to select, B to go back) |
 
 You can rebind every key under **Controls**. On phones and tablets, on-screen buttons appear
 (turn the phone sideways for the full frame). Tap an arrow twice and hold it to run; a choice is
 tapped directly, and the buttons step aside while one is open.
 
 **Menus.** The main menu has Continue (from the last checkpoint, in whichever act), New game,
-Chapters, Your story, Settings, Controls and About. Finishing Act One, with any ending, unlocks Act Two:
+Chapters, Your story, Sami's notebook, Settings, Controls and About, and a switch between English and
+Arabic. Behind it is the street at the hour you left the story: afternoon, dusk, night or dawn. Finishing Act One, with any ending, unlocks Act Two:
 the end card offers **Continue to Act Two**, carrying your choices and tools over, and so does
 Continue on the main menu. Each act's end card continues to the next in the same way, through
 to the ending.
@@ -218,7 +225,12 @@ to the ending.
   out. Below that is **What you noticed**: the things Sami stopped to look at, act by act. The
   end card counts them too, and it has a short afterword on the siege.
 
-During play, `Esc` pauses the game and opens Resume, Dialogue log, Belongings, Photo mode,
+- **Sami's notebook** fills as you play: the people he meets, the things he stops to look at,
+  the photographs he takes, and the endings you've reached.
+
+New game and Chapters ask first if they would replace a save in progress.
+
+During play, `Esc` pauses the game and opens Resume, Dialogue log, Belongings, Sami's notebook, Photo mode,
 Settings, Controls, Restart from checkpoint and Main menu. The pause screen also shows the
 current objective, what you're carrying and the checkpoint. **Belongings** describes what Sami
 carries; Ahmad's journal opens page by page. **Photo mode** stops the story and hides the HUD:
@@ -227,14 +239,16 @@ faded), Enter saves a PNG and Esc goes back. A small "Saved" shows in the corner
 checkpoint. Settings:
 
 - **Sound:** master, music and effects volume.
-- **Text:** the menu language (English or Arabic, with right-to-left menus), subtitles (Arabic
+- **Text:** the menu language (English or Arabic, with everything on screen
+  running right to left and Arabic numerals; a browser set to Arabic starts in Arabic), subtitles (Arabic
   and English, English only or Arabic only), text size and the subtitle backing.
 - **Display:** graphics quality (Auto, Low, Medium, High), depth blur (lens, soft or off),
   camera shake and reduce flashes.
 - **Play:** control hints.
 - **Accessibility:** subtitle reading time (longer, normal, shorter), crouch and prone (press to
   toggle, or hold), Act Two's sniper lanes (standard, or forgiving: longer gaps and more
-  smoke, and a near miss drops Sami flat where he is instead of sending him back), the
+  smoke, and a near miss drops Sami flat where he is instead of sending him back), whether a
+  choice made under fire has a time limit, the
   camera easing towards things to use, their outlines, and vibration (a phone buzz, or a
   gamepad's rumble, on blasts and shots).
 
@@ -258,6 +272,10 @@ the keys, gamepad buttons or touch buttons, whichever you used last.
 
 Control prompts step aside once you've done what they ask, or after a few seconds. They come
 back if you stand idle while the story is still waiting on them.
+
+**Three moments are filmed:** the news, the burial and the dawn call to prayer. The frame closes a
+little and the camera moves on its own ([`src/engine/cine.js`](src/engine/cine.js)); Skip still
+moves things on.
 
 ## How it's made
 
@@ -394,6 +412,23 @@ people walk, run, crouch and bend is motion-captured (below).
   danger, memory, silence at the news, and after), and it steps back under speech and blasts.
   Ahmad has a theme, a short ney and oud phrase, that returns in memory and at the burial; each
   ending closes on its own variation of it, and as grief deepens the maqam bends towards Saba.
+
+- **Rooms** ([`src/sets/interiors.js`](src/sets/interiors.js)): every open window has a room behind it,
+  baked with the wall, and a few have someone home, as the hour has it: a figure passing by day, lamps
+  at dusk, low candles at night, almost nothing at dawn.
+
+## Tests
+
+[`tests/`](tests) plays the real game in a headless browser (Playwright), served from memory, so there
+is no server to start.
+
+- `node tests/play.mjs` plays every path from the first walk to each of the five endings, every
+  combination of Act One's choices, and one run that skips every line. It fails on page errors, scenes
+  that get stuck, spoken lines that are cut off and end cards out of order. `--smoke` starts each
+  scene for a minute; `--build` tests the single file; `--only e2` picks runs by name.
+- `node tests/controls.mjs` covers a gamepad on its own, the arrow keys on a choice, Skip, a script
+  that throws, and the prompts before a save is replaced.
+- `node tests/shots.mjs <folder>` takes pictures along the way (`--phone`, `--ar`).
 
 ## Acts and dialogue
 

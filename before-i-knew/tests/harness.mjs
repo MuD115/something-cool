@@ -26,6 +26,26 @@ function playwright() {
   throw new Error('Playwright is needed: npm i -g playwright');
 }
 
+// The game's typefaces come from Google Fonts, which a test can't reach. With
+// FONTS=<folder> holding the unpacked @fontsource packages (npm pack
+// @fontsource/aref-ruqaa …), pictures are taken in the right type.
+const FONTS = process.env.FONTS;
+const FACES = [['Aref Ruqaa', 'aref-ruqaa', [400, 700], ['arabic', 'latin']], ['IBM Plex Sans Arabic', 'ibm-plex-sans-arabic', [400, 500, 600, 700], ['arabic', 'latin']], ['IBM Plex Sans', 'ibm-plex-sans', [400, 500, 600], ['latin']], ['IBM Plex Mono', 'ibm-plex-mono', [400, 500], ['latin']], ['Source Serif 4', 'source-serif-4', [400, 600], ['latin']]];
+const RANGE = { arabic: 'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC', latin: 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212' };
+let css = null;
+function fontCss() {
+  if (css !== null) return css;
+  css = '';
+  for (const [family, dir, weights, sets] of FACES)
+    for (const w of weights)
+      for (const set of sets)
+        for (const style of family.startsWith('Source') ? ['normal', 'italic'] : ['normal']) {
+          const f = path.join(FONTS, dir, 'files', `${dir}-${set}-${w}-${style}.woff2`);
+          if (fs.existsSync(f)) css += `@font-face{font-family:'${family}';font-weight:${w};font-style:${style};src:url(data:font/woff2;base64,${fs.readFileSync(f).toString('base64')}) format('woff2');unicode-range:${RANGE[set]}}\n`;
+        }
+  return css;
+}
+
 export async function launch({ build = false } = {}) {
   const { chromium } = playwright();
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
@@ -40,6 +60,7 @@ export async function launch({ build = false } = {}) {
     // the game's own files, and nothing else (no fonts from the network)
     await page.route('**/*', (r) => {
       const u = new URL(r.request().url());
+      if (FONTS && u.hostname === 'fonts.googleapis.com') return r.fulfill({ body: fontCss(), contentType: 'text/css', headers: { 'access-control-allow-origin': '*' } });
       if (u.hostname !== 'game.test') return r.abort();
       const f = path.join(ROOT, u.pathname === '/' ? index : u.pathname);
       if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });

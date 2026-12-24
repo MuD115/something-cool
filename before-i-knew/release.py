@@ -48,11 +48,12 @@ HOW TO PLAY
   Interact      E or Enter               (touch: the hand)
   Switch tool   Q or Tab
   Use tool      F (hold F to crank the torch)
-  Choose        1 / 2 / 3, or click or tap
+  Choose        1 / 2 / 3, arrows and Enter, or click or tap
   Next line     X or Backspace (hold to keep skipping)
   Menu          Esc or P
 
-  Every key can be rebound under Controls. A gamepad works too. Progress is
+  Every key can be rebound under Controls. A gamepad works for
+  everything, menus included. Progress is
   saved in the browser at each checkpoint; Chapters replays any scene you've
   reached.
 
