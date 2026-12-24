@@ -2,6 +2,7 @@
 // Scripted from script/act1.md. All dialogue and examine text is the
 // script's own, in Damascene Arabic with its English.
 
+import { Film } from '../engine/cine.js';
 import { addNotes, drawNotes } from './notes.js';
 import { lerp, clamp, smooth } from '../engine/util.js';
 import { POSES, Person } from '../rigs/person.js';
@@ -1264,7 +1265,8 @@ export const ACT1 = {
     yield* g.walkPlayer(X.kerb + 30);
     yield () => g.a.abuArrived !== false;
     p.f = 1;
-    g.camOverride = { x: X.kerb + 90, y: -230, view: 1050 };
+    const film = new Film(g);
+    film.shot({ x: X.kerb + 90, y: -215, view: 1050 }, { secs: 3 });
     yield 0.6;
     // he comes close: close enough to put a hand on Sami's shoulder
     const reach = handOnShoulder(abu, p);
@@ -1272,6 +1274,8 @@ export const ACT1 = {
     yield* g.walkNpc(abu, reach.x, { speedScale: 0.4 });
     abu.f = -1;
     abu.override = { ...POSES.stand, head: 0.05 };
+    // closer, as slowly as it can be said
+    film.shot({ x: X.kerb + 62, y: -185, view: 660 }, { secs: 13 });
     yield* g.say(ABU, ['سامي.', 'Sami.'], 2.5);
     yield GAP;
     yield* g.say(SAMI, ['شو في يا عمّو؟ ليش هالناس مجتمعين؟', 'What is it, uncle? Why are these people gathered?']);
@@ -1280,6 +1284,7 @@ export const ACT1 = {
     yield 0.8;
     yield* g.say(ABU, ['أحمد... الله يرحمو يا ابني.', 'Ahmad... God have mercy on him, my son.'], 4.5);
     // Silence. The information enters but hasn't landed.
+    film.shot({ x: X.kerb + 40, y: -190, view: 560 }, { secs: 7 });
     g.a.drainT0 = g.time;
     g.sound.ambience({ crowd: 0.15, wind: 0.1, air: 0.1 }, 3);
     yield 2.4;
@@ -1287,6 +1292,7 @@ export const ACT1 = {
     yield GAP;
     yield* g.say(ABU, ['كان عم يقطع شارع المدرسة. قنّاص. ما حسّ بشي. كانت سريعة.', 'He was crossing School Street. A sniper. He didn’t feel anything. It was fast.'], 5.5);
     // his hand goes to the wall; the street goes distant, as if through water
+    film.shot({ x: X.kerb + 20, y: -290, view: 1750 }, { secs: 12 });
     p.f = -1;
     p.override = { ...POSES.wallHand };
     abu.override = { ...POSES.stand, head: 0.2 }; // his hand falls away
@@ -1300,6 +1306,7 @@ export const ACT1 = {
     yield* g.say(ABU, ['من نص ساعة. ساعة بالكتير.', 'Half an hour ago. An hour at most.'], 4);
     yield 1.5;
     g.sound.ringing(0.3, 2);
+    film.end({ x: X.kerb + 90, y: -230, view: 1050 });
 
     const i = yield* g.choose(null, [
       { ar: 'بدي شوفو.', en: 'I need to see him.' },

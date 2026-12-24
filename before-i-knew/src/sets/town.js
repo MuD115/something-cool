@@ -6,6 +6,7 @@
 import { rng, lerp, noise1 } from '../engine/util.js';
 import { smoothPath } from '../rigs/shapes.js';
 import { textureWall, heightWall, cloudCanvas } from '../engine/materials.js';
+import { paintRoom, interiors } from './interiors.js';
 import { extrudePoly, extrudeRect, holeReveal, DEPTH } from './depth.js';
 
 export const CONCRETE = ['#a99d89', '#9f9480', '#948874', '#ada390', '#91857a', '#a2977f'];
@@ -350,7 +351,7 @@ function facade(spec, H, draw, mat, matSeed) {
       ch.fill();
     }
   }
-  F = { alb, hgt, x0, y0, w, h };
+  F = { alb, hgt, x0, y0, w, h, open: recess.filter((q) => q.open) };
   FACADES.set(key, F);
   return F;
 }
@@ -569,7 +570,8 @@ export function block(R, spec, t = 0) {
           } else {
             c.fillStyle = kind < 0.55 ? '#211b17' : '#2b241f';
             c.fillRect(wx, wy, ww, wh);
-            recess.push({ rect: [wx, wy, ww, wh], sill: true });
+            if (kind <= 0.55) paintRoom(c, wx, wy, ww, wh, seed * 31 + f * 17 + k * 5 + 1);
+            recess.push({ rect: [wx, wy, ww, wh], sill: true, open: kind <= 0.55, f });
             // the depth of the wall: a lit jamb, a shadowed one, the lintel's shade
             c.fillStyle = 'rgba(190,176,152,0.55)';
             c.fillRect(wx, wy, 4, wh);
@@ -733,6 +735,7 @@ export function block(R, spec, t = 0) {
   // the façade is baked once; each frame just places it
   R.paint((c) => c.drawImage(F.alb, F.x0, F.y0, F.w, F.h));
   R.height((h) => h.drawImage(F.hgt, F.x0, F.y0, F.w, F.h));
+  if (!spec.empty) interiors(R, F.open, seed, t);
   if (!spec.noRoof && !torn) roofTop(R, spec, H, t);
 
   // balconies and laundry cast shadows onto the façade

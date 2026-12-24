@@ -1,6 +1,8 @@
 // The running game: player control, NPCs, tools, interaction, choices,
 // camera and checkpoints. Acts plug in their level, art and scripts.
 
+import { setHour, HOUR_OF } from './sets/interiors.js';
+import { bars } from './engine/cine.js';
 import { meet } from './story/notebook.js';
 import { Level, Runner } from './world/level.js';
 import { Walker } from './world/walker.js';
@@ -36,6 +38,7 @@ export class Game {
     // the act being left lets go of anything still running (a band playing)
     if (this.act && this.a) this.act.leave?.(this);
     this.act = act;
+    setHour(act.hour || HOUR_OF[state.act]);
     this.onPart = null;
     this.state = state;
     this.level = new Level(act.bounds ? { bounds: act.bounds } : undefined);
@@ -74,6 +77,7 @@ export class Game {
     this.flashActors = null;
     this.cat = null;
     this.camOverride = null;
+    bars(false);
     this.stanceLock = null;
     this.onStanceLocked = null;
     this.focus = null;
@@ -235,6 +239,7 @@ export class Game {
     this.stanceLock = null;
     this.autoWalk = null;
     this.camOverride = null;
+    bars(false);
     this.fade = 0;
     this.onScriptError?.(err);
   }

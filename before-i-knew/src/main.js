@@ -211,14 +211,38 @@ settings.onChange((k) => {
 
 // ---------------------------------------------------------- the title ---
 
-// Behind the menu: the empty street at the vine, the afternoon going on.
+// Behind the menu: an empty street at the hour the player left the story.
 let mode = 'title'; // 'title' | 'play' | 'end'
+// for each act: the scene, and where along it the camera drifts
+const TITLE_AT = {
+  act1: () => [ACT1, freshState(), 900],
+  act2r: (s) => [ACT2R, act2State(s), 900],
+  act2w: (s) => [ACT2W, act2wState(s), 900],
+  act2g: (s) => [ACT2G, act2gState(s), 200],
+  act3r: (s) => [ACT3W, act3wState(s), 1500],
+  act3w: (s) => [ACT3W, act3wState(s), 1500],
+  act3v: (s) => [ACT3W, act3wState(s), 2500],
+  act4: (s) => [ACT4, { ...act4State(s), checkpoint: 'street' }, 1250],
+};
 function titleScene() {
-  game.start(ACT1, freshState());
+  const s = loadSave();
+  let key = s ? actKey(s) : 'act1';
+  if (s?.completed && NEXT[key]) key = NEXT[key][0] === 'act2' ? 'act2r' : NEXT[key][0]; // (an act finished: the hour has moved on)
+  let at = 900;
+  try {
+    const [act, state, x] = (TITLE_AT[key] || TITLE_AT.act1)(s);
+    game.start(act, state);
+    at = x;
+  } catch (err) {
+    console.error(err);
+    game.start(ACT1, freshState());
+  }
   game.runner.clear();
+  if (game.a) game.a.mem = null;
+  game.fade = 0;
   game.player.visible = false;
-  for (const w of game.npcs) w.visible = false;
-  game.camOverride = (g) => ({ x: 900 + Math.sin(g.time * 0.05) * 160, y: -300, view: 1650 });
+  for (const w of [...game.npcs, ...(game.workers || [])]) w.visible = false;
+  game.camOverride = (g) => ({ x: at + Math.sin(g.time * 0.05) * 160, y: -300, view: 1650 });
   game.snapCamera();
   game.lock();
   game.clearHud();

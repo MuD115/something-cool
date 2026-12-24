@@ -203,6 +203,13 @@
   #card .en { font: max(12px, calc(var(--t) * 1.15)) / 1.4 var(--mono); letter-spacing: 0.24em; text-transform: uppercase; color: var(--paper); opacity: 0.85; }
   #card p + p .ar { font-size: max(24px, calc(var(--t) * 3)); }
 
+  /* a filmed moment: the frame closes a little, and the HUD steps out */
+  #bars::before, #bars::after { content: ''; position: absolute; left: 0; right: 0; height: 0; background: #050403; z-index: 2; pointer-events: none; transition: height 1.4s var(--ease); }
+  #bars::before { top: 0; }
+  #bars::after { bottom: 0; }
+  #stage.cine #bars::before, #stage.cine #bars::after { height: 7.5%; }
+  #stage.cine :is(#objective, #tools, #hint, .nb-toast), #stage.cine #touch .tpad { opacity: 0 !important; pointer-events: none; }
+
   /* ---------------------------------------------------- choices ------ */
   #choice {
     position: absolute;
@@ -411,6 +418,8 @@
   .menu-panel { display: grid; gap: calc(var(--u) * 0.7); width: min(620px, 100%); padding: 4px; animation: rise 0.45s var(--ease) both; }
   .menu-panel.page-main { width: min(520px, 100%); }
   .page-main .menu-list { width: min(360px, 100%); }
+  .page-main { gap: calc(var(--u) * 0.45); }
+  .page-main .menu-btn { padding-block: 0.32em; }
   .menu-panel.page-settings { width: min(920px, 100%); }
   .page-settings .menu-form { display: block; columns: 2 300px; column-gap: 22px; }
   .page-settings .menu-set { display: grid; gap: 3px; break-inside: avoid; margin-bottom: 1em; }
@@ -781,7 +790,7 @@
     .page-pause .menu-btn { padding-block: 0.3em; }
   }
   @media (prefers-reduced-motion: reduce) {
-    #card, #choice, #end, #view { transition: none; }
+    #card, #choice, #end, #view, #bars::before, #bars::after { transition: none; }
     #prompt, .opt, .menu, .menu-panel, .sheet, #hint { animation: none; }
   }
 </style>
@@ -794,6 +803,7 @@
     <path fill="none" stroke="rgba(230,235,240,0.55)" stroke-width="0.4" d="M30 18 L63 10 L76 44 L68 86 L34 80 L24 50 Z" />
   </svg>
 
+  <div id="bars" aria-hidden="true"></div>
   <div id="objective" hidden></div>
   <div id="tools" hidden></div>
   <div id="card" role="status" aria-live="polite"></div>

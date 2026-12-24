@@ -24,6 +24,7 @@
 import { addNotes, drawNotes } from './notes.js';
 import { clamp, lerp } from '../engine/util.js';
 import { POSES } from '../rigs/person.js';
+import { Film } from '../engine/cine.js';
 import { Cat } from '../rigs/cat.js';
 import { writeSave } from '../engine/save.js';
 import { lines, tween, fadeTo, actor, clearPeople, moveTo, floorSolid, rampSolids, groundFrom } from './kit.js';
@@ -36,7 +37,7 @@ import { whiteCloth } from './act2r.js';
 import { jerryCan } from '../sets/town.js';
 import { drawRoof, roofLook, drawStairwell, stairLook, stairPath, LOOKOUTS, HUT_DOOR } from '../sets/rooftop.js';
 import { dawnLook, drawDawnStreet, drawEdgeRoad, drawFarmEdge, SHADOW } from '../sets/dawn.js';
-import { drawNomans, nomansLook, drawStretcher, drawCemetery, cemeteryLook, drawGrave, GRAVE_X, GATE_X, drawTunnel, tunnelLook, TUNNEL_DROP, STEPS } from '../sets/farewell.js';
+import { drawNomans, nomansLook, drawStretcher, drawCemetery, cemeteryLook, drawGrave, drawCandle, GRAVE_X, GATE_X, drawTunnel, tunnelLook, TUNNEL_DROP, STEPS } from '../sets/farewell.js';
 import { drawDawnClassroom, dawnClassroomLook, CHAIRS, stepY, drawRubbleRoom, rubbleLook, SEAT, CAT_PATH, drawCameraScreen } from '../sets/remains.js';
 
 const { say, line } = lines(LINES, WHO);
@@ -59,6 +60,9 @@ const SITTING = { ...POSES.sitGround, head: 0.1 };
 const KNEEL_HAND = { ...POSES.kneel, torso: 0.55, head: 0.45, armN: 0.35, foreN: 0.25 };
 const CARRY_DOOR = { ...POSES.stand, torso: 0.06, armN: 0.15, foreN: 0.25, armF: 0.05, foreF: 0.2 };
 const WATCH = { ...POSES.stand, armN: 1.45, foreN: 2.6, head: 0.35 };
+
+const UM_SAID_DAWN = 1590; // her door, on the way to the junction
+const CANDLE_X = GRAVE_X - 118; // at the head of the grave
 
 export const ACT4 = {
   bounds: [-300, 100000],
@@ -221,7 +225,8 @@ export const ACT4 = {
     }
     populate(g, [
       ['dig', 830, { f: 1 }],
-      ['laundry', 1440, { f: -1, outfit: 'woman' }],
+      // (Um Said has this stretch to herself, for the one who knocked on her door)
+      ...(g.state.path === 'witness' ? [] : [['laundry', 1440, { f: -1, outfit: 'woman' }]]),
       ['ladder', 1990, { f: 1 }],
       ['tap', 2200, { f: 1 }],
     ]);
@@ -229,6 +234,29 @@ export const ACT4 = {
     g.text.objective(OBJ.junction);
     g.lock(false);
     g.runner.run(g.walkNpc(a.jerry, X5.boys + 300, { speedScale: 0.95 }));
+    if (g.state.path === 'witness') g.runner.run(this.umSaid(g));
+  },
+
+  // Um Said, who went out to Ahmad, is at her door; she knows Sami's step now.
+  *umSaid(g) {
+    const p = g.player;
+    const w = actor(g, 'woman2', UM_SAID_DAWN, { f: -1 });
+    yield () => g.a.mem !== null || (p.x > UM_SAID_DAWN - 190 && !g.locked);
+    if (g.a.mem !== null) return;
+    p.vx = 0;
+    g.lock();
+    yield* g.walkPlayer(UM_SAID_DAWN - 95);
+    p.f = 1;
+    const film = new Film(g);
+    film.shot({ x: UM_SAID_DAWN - 45, y: -185, view: 820 }, { secs: 5 });
+    yield* say(g, 'umSaid1');
+    yield 0.5;
+    yield* say(g, 'umSaid2');
+    yield 0.4;
+    yield* say(g, 'umSaid3');
+    w.override = { ...POSES.stand, head: 0.3 };
+    film.end();
+    g.lock(false);
   },
 
   // He reaches the place where they parted.
@@ -398,10 +426,42 @@ export const ACT4 = {
       yield 0.6;
       g.lock(false);
     }
+    // Maher, if he sold the minutes for the lighter, comes out to meet them
+    const gives = maher && s.lighter_taken && s.g_choice === 'dignity';
+    if (gives) {
+      g.runner.run(g.walkNpc(maher, NOMANS.body + 110, { speedScale: 0.8 }));
+      a.helpers = [[raed, -200], [abu, -104]]; // Raed falls in behind: the officer is coming
+    }
     yield () => p.x > NOMANS.body - 80;
     g.lock();
     g.text.objective(null);
     p.vx = 0;
+    if (gives) {
+      yield () => maher.goal === null;
+      const film = new Film(g);
+      film.shot({ x: NOMANS.body + 15, y: -170, view: 760 }, { secs: 6 });
+      maher.f = -1;
+      yield* say(g, 'back1');
+      yield 0.8;
+      yield* say(g, 'back2');
+      yield 1;
+      maher.arms = { armN: 0.9, foreN: 1.9 }; // weighing it in his hand
+      yield* say(g, 'back3');
+      p.arms = { armN: 1.1, foreN: 1.7 };
+      maher.arms = { armN: 1.5, foreN: 1.7 };
+      a.toss = { t0: g.time, x0: maher.x - 45, x1: p.x + 38 }; // across the shoes, underarm
+      yield 0.55;
+      a.toss = null;
+      g.sound.click();
+      yield 0.8;
+      maher.arms = null;
+      p.arms = null;
+      s.lighter_taken = false;
+      s.lighter_returned = true;
+      if (!s.tools.includes('lighter')) s.tools.push('lighter');
+      film.end();
+      g.runner.run(g.walkNpc(maher, NOMANS.checkpoint + 60, { speedScale: 0.7 }));
+    }
     yield 1.4;
     yield* say(g, 'shoes');
     // they lift him onto the door; the weight is real
@@ -455,7 +515,9 @@ export const ACT4 = {
     a.k = 0.9;
     a.fill = 0;
     a.stones = false;
-    moveTo(g, END.cemetery, GRAVE_X - 160, { cam: { x: GRAVE_X - 60, y: -200, view: 1050 } });
+    moveTo(g, END.cemetery, GRAVE_X - 160, { cam: { x: GRAVE_X - 60, y: -250, view: 1550 } });
+    const film = new Film(g);
+    film.shot({ x: GRAVE_X - 30, y: -200, view: 1050 }, { secs: 13 });
     const umAhmad = actor(g, 'woman', GRAVE_X + 70, { f: -1, o: { headColor: '#141214', top: '#1d1b1e', layer: { kind: 'coat', color: '#232025' } } });
     const abu = actor(g, 'abuyazan', GRAVE_X - 70, { f: 1, pose: { ...POSES.stand, armN: 0.45, foreN: 1.6, armF: 0.4, foreF: 1.6 } });
     const others = [
@@ -474,10 +536,12 @@ export const ACT4 = {
     yield* tween(g, 'fill', 1, 5);
     a.stones = true;
     yield 1.2;
+    film.shot({ x: GRAVE_X + 20, y: -185, view: 860 }, { secs: 9 });
     yield* say(g, 'recite');
     yield 1.6;
     abu.f = -1;
     yield* say(g, 'ifYouWant');
+    film.end(g.camOverride); // the page is his to open
     // the journal, if he has it: a page with a fold; otherwise, what he can say
     if (s.tools.includes('journal')) {
       a.speak = true;
@@ -489,10 +553,20 @@ export const ACT4 = {
       g.stanceLock = null;
       g.lock();
       p.override = { ...POSES.stand, armN: 1.2, foreN: 2.2, armF: 1.1, foreF: 2.1, head: 0.35 };
+      // Sami; the ones listening; the vine overhead; Sami again
+      const film2 = new Film(g);
+      const POEM = {
+        poem1: [{ x: GRAVE_X - 130, y: -190, view: 640 }, { from: { x: GRAVE_X - 110, y: -190, view: 740 }, secs: 12, cut: true }],
+        poem3: [{ x: GRAVE_X + 150, y: -185, view: 760 }, { from: { x: GRAVE_X + 90, y: -185, view: 760 }, secs: 7, cut: true }],
+        poem4: [{ x: GRAVE_X + 30, y: -265, view: 700 }, { from: { x: GRAVE_X - 40, y: -250, view: 760 }, secs: 9, cut: true }],
+        poem5: [{ x: GRAVE_X - 140, y: -195, view: 520 }, { from: { x: GRAVE_X - 135, y: -190, view: 600 }, secs: 8, cut: true }],
+      };
       for (const k of ['poem1', 'poem2', 'poem3', 'poem4', 'poem5']) {
+        if (POEM[k]) film2.shot(...POEM[k]);
         yield* say(g, k);
         yield 0.5;
       }
+      film2.end(g.camOverride);
       p.override = { ...POSES.stand, head: 0.4 };
       g.sound.birds();
       yield 2.5;
@@ -501,17 +575,21 @@ export const ACT4 = {
       yield* say(g, 'best');
       yield 1;
     }
+    yield* this.lighter(g, abu);
     // Um Ahmad's hand on the earth, flat
+    const film3 = new Film(g);
+    film3.shot({ x: GRAVE_X + 20, y: -150, view: 620 }, { secs: 5 });
     umAhmad.override = KNEEL_HAND;
     g.sound.noise({ dur: 0.6, freq: 500, q: 0.5, vol: 0.06 }); // a sound from beneath words
     yield 3.4;
     p.override = null;
     // they go, slowly; Abu Yazan takes her through the gate
+    film3.shot({ x: GRAVE_X - 170, y: -235, view: 1450 }, { secs: 8 });
     umAhmad.override = null;
     for (const w of [umAhmad, abu, ...others]) g.runner.run(g.walkNpc(w, GATE_X - 120, { speedScale: 0.4 + Math.random() * 0.1 }));
     yield 6;
     a.alone = true;
-    g.camOverride = null;
+    film3.end();
     g.lock(false);
     // he stays; the grapes over the grave
     // (or he goes when he's ready, without looking up)
@@ -529,6 +607,40 @@ export const ACT4 = {
     // he walks out through the gate, towards whatever the day requires
     yield () => p.x < GATE_X + 40;
     yield* this.closing(g, 2, 10);
+  },
+
+  // The lighter Abu Yazan gave him: a candle at the head of the grave, or
+  // where the lighter went.
+  *lighter(g, abu) {
+    const a = g.a;
+    const s = g.state;
+    const p = g.player;
+    if (!s.tools.includes('lighter') && !s.lighter_taken) return;
+    const film = new Film(g);
+    abu.f = -1;
+    if (!s.tools.includes('lighter')) {
+      film.shot({ x: GRAVE_X - 115, y: -185, view: 700 }, { secs: 6 });
+      for (const k of ['gone1', 'gone2', 'gone3']) {
+        yield* say(g, k);
+        yield 0.5;
+      }
+      film.end(g.camOverride);
+      return;
+    }
+    film.shot({ x: GRAVE_X - 115, y: -170, view: 700 }, { secs: 4 });
+    yield* say(g, 'lit1');
+    p.f = 1;
+    p.override = { ...POSES.squat, armN: 0.9, foreN: 1.5 };
+    film.shot({ x: CANDLE_X - 15, y: -95, view: 520 }, { secs: 5 });
+    yield 1.4;
+    g.sound.click();
+    a.candle = 0.001;
+    yield* tween(g, 'candle', 1, 1.6);
+    yield 1.4;
+    yield* say(g, 'lit2');
+    p.override = { ...POSES.stand, head: 0.35 };
+    yield 0.8;
+    film.end(g.camOverride);
   },
 
   // ===================================================== Ending 3 ==
@@ -924,6 +1036,18 @@ export const ACT4 = {
       case 'nomans':
         drawNomans(R, g, { k: a.k, t, maher: g.state.g_choice, lifted: a.lifted });
         drawActors(R, g, [0.05, 0.1]);
+        if (a.toss) {
+          // the lighter, in the air between them
+          const k = clamp((t - a.toss.t0) / 0.55);
+          R.cast((c) => {
+            c.save();
+            c.translate(lerp(a.toss.x0, a.toss.x1, k), -112 - Math.sin(k * Math.PI) * 46);
+            c.rotate(-k * 9);
+            c.fillStyle = '#d6d9de';
+            c.fillRect(-5, -8, 10, 16);
+            c.restore();
+          });
+        }
         if (a.stretcher) {
           const { front, back } = a.stretcher;
           const x = (front.x + back.x) / 2;
@@ -933,6 +1057,7 @@ export const ACT4 = {
       case 'cemetery':
         drawCemetery(R, g, { k: a.k, t });
         drawGrave(R, GRAVE_X, { filled: a.fill, stones: a.stones });
+        if (a.candle) drawCandle(R, CANDLE_X, a.candle, g.time);
         break;
       case 'tunnel':
         drawTunnel(R, g, { k: a.k, t, light: a.light });

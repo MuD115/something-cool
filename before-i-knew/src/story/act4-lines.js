@@ -8,6 +8,8 @@ export const WHO = {
   abu: ['أبو يزن', 'Abu Yazan'],
   raed: ['رائد', 'Raed'],
   boy: ['الولد', 'The boy'],
+  maher: ['الضابط ماهر', 'Officer Maher'],
+  umSaid: ['أم سعيد', 'Um Said'],
   radio: ['لاسلكي', 'Radio'],
 };
 
@@ -22,6 +24,10 @@ export const LINES = {
   laundry: s(null, 'غسيل عالبلكون من شهور. الشمس أكلت لونو.', 'Washing on the balcony for months. The sun has eaten its colour.', 'examine', 4),
   boys: s(null, 'ولدين رايحين عالصف، ضامّين دفاترهن عصدرهن.', 'Two boys on their way to class, exercise books held to their chests.', 'whisper', 4),
 
+  // Um Said, for the one who knocked on her door
+  umSaid1: s('umSaid', 'ما نمت. كل ما غمّض، بشوف الشارع.', 'I didn’t sleep. Every time I close my eyes, I see the street.', '', 5),
+  umSaid2: s('sami', 'لولاكي كان ضل بالشمس.', 'If it weren’t for you, he’d have been left in the sun.', '', 4),
+  umSaid3: s('umSaid', 'الصور يلي معك. فرجيهن لحدا.', 'Those pictures you have. Show them to someone.', '', 4.5),
   // ---- 4B: the junction, and Choice H
   junction: s(null, 'هون افترقنا. "بشوفك بالليل إن شاء الله." أربعتعشر ساعة من وقتها. أطول أربعتعشر ساعة بحياتي.', 'This is where we parted. “See you tonight, God willing.” Fourteen hours since then. The longest fourteen hours of my life.', 'examine', 8.5),
   hSouth: s(null, 'الجنوب. المكان يلي وقع فيه. في شي بعدو هنيك: الجثمان، أو الناس يلي غطّوه، أو بس المكان. لازم روح.', 'South. The place where he fell. Something is still there: the body, or the people who covered him, or just the place. I need to go.', 'examine', 7.5),
@@ -37,9 +43,19 @@ export const LINES = {
   ready: s('abu', 'عشرين دقيقة. يلا، على مهل.', 'Twenty minutes. Come on. Slowly.', 'whisper', 3.6),
   readyAnger: s('abu', 'خمس دقايق. نحنا اتنين بس. بلا وقفة.', 'Five minutes. Just the two of us. No stopping.', 'whisper', 3.6),
   crackle: s('radio', '...', '...', 'radio', 1.6),
+  // Maher, if he took the lighter as his price and kept his word
+  back1: s('maher', 'شو كان يعلّم؟', 'What did he teach?', '', 3),
+  back2: s('sami', 'قواعد.', 'Grammar.', '', 2.4),
+  back3: s('maher', 'خودها. ما ولّعت معي.', 'Take it. It wouldn’t light for me.', '', 3.8),
   shoes: s(null, 'صبّاطو. حدا حطّن جنب بعض.', 'His shoes. Someone set them side by side.', 'whisper', 4),
   recite: s('abu', 'اللهم اغفر له وارحمه... وعافِه واعفُ عنه... وأكرم نُزُله... ووسّع مُدخله...', 'O God, forgive him and have mercy on him... pardon him and grant him well-being... honour the place where he arrives... and make his entrance wide...', 'whisper', 11),
   ifYouWant: s('abu', 'إذا بدّك تقول شي.', 'If you want to say something.', 'whisper', 3.4),
+  // Abu Yazan, and the lighter he gave him
+  lit1: s('abu', 'الولّاعة معك؟', 'Have you got the lighter?', 'whisper', 2.8),
+  lit2: s('abu', 'خلّيها معك. بكرا الولاد بدهن شمعات.', 'Keep it. The children will need their candles.', 'whisper', 4.2),
+  gone1: s('abu', 'والولّاعة؟', 'And the lighter?', 'whisper', 2.4),
+  gone2: s('sami', 'دفعتها.', 'I paid with it.', 'whisper', 2.6),
+  gone3: s('abu', 'كان بيضحك. عمرو ما دخّن.', 'He’d have laughed. He never smoked in his life.', 'whisper', 4.2),
   poem1: s('sami', '"على هذه الأرض ما يستحقّ الحياة..."', '“On this earth, there is that which deserves life...”', '', 5),
   poem2: s('sami', '"تردّدُ إبريل، رائحةُ الخبز في الفجر، آراءُ امرأةٍ في الرجال..."', '“April’s hesitation, the smell of bread at dawn, a woman’s opinion of men...”', '', 6.5),
   poem3: s('sami', '"كتاباتُ أسخيليوس، أوّلُ الحب..."', '“The writings of Aeschylus, the beginning of love...”', '', 5),

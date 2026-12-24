@@ -1459,6 +1459,32 @@ function cemeteryWall(R) {
   }
 }
 
+// A stub of candle pushed into the earth at the head of the grave, out of the wind.
+export function drawCandle(R, x, k, t) {
+  const f = 0.86 + Math.sin(t * 9.1) * 0.07 + Math.sin(t * 23) * 0.05;
+  R.cast((c) => {
+    c.fillStyle = '#6a5238';
+    c.beginPath();
+    c.ellipse(x, 0, 13, 5, 0, Math.PI, 0);
+    c.fill();
+    c.fillStyle = '#ece2c8';
+    c.fillRect(x - 3.5, -20, 7, 18);
+    c.fillStyle = '#d6c9a6';
+    c.fillRect(x + 1, -20, 2.5, 18);
+  });
+  R.glow((c) => {
+    const g = c.createRadialGradient(x, -28, 0, x, -28, 62);
+    g.addColorStop(0, `rgba(255,190,96,${0.5 * k * f})`);
+    g.addColorStop(1, 'rgba(255,170,80,0)');
+    c.fillStyle = g;
+    c.fillRect(x - 64, -92, 128, 128);
+    c.fillStyle = `rgba(255,232,170,${k})`;
+    c.beginPath();
+    c.ellipse(x + Math.sin(t * 5) * 0.8, -20 - 7 * k * f, 2.6 * k, 7.5 * k * f, 0, 0, Math.PI * 2);
+    c.fill();
+  });
+}
+
 export function drawGrave(R, x, { filled = 0, stones = false, lowered = 0 } = {}) {
   if (!seen(R, x - 300, x + 300)) return;
   const f = clamp(filled);

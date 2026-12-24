@@ -18,6 +18,7 @@
 // act3v-lines.js by key; prompts and objectives here are in Modern Standard
 // Arabic.
 
+import { Film } from '../engine/cine.js';
 import { clamp, lerp, smooth } from '../engine/util.js';
 import { POSES, OUTFITS, Person, stairPose } from '../rigs/person.js';
 import { writeSave } from '../engine/save.js';
@@ -787,7 +788,20 @@ export const ACT3V = {
     yield () => a.roofT > 15 && !g.locked;
     const dur = g.sound.azan ? g.sound.azan(0.22) : g.sound.adhanFar(0.16);
     g.runner.run(tween(g, 'dawn', 1, Math.max(40, (dur || 30) + 18)));
-    yield (dur || 30) * 0.5;
+    // the camera leaves him: over the parapet, over the dark town and its few
+    // lights, to where the voice is; then comes back to his face
+    const tAzan = g.time;
+    const follow = g.camOverride;
+    g.lock();
+    p.vx = 0;
+    const film = new Film(g);
+    film.shot({ x: rc + 480, y: -400, view: 1060 }, { secs: 13 });
+    yield* film.hold(14.5);
+    film.shot({ x: p.x + p.f * 40, y: -185, view: 620 }, { from: { x: p.x + p.f * 40, y: -185, view: 720 }, secs: 8, cut: true });
+    yield* film.hold(6.5);
+    film.end(follow);
+    g.lock(false);
+    yield () => g.time - tAzan > (dur || 30) * 0.5;
     g.sound.adhanFar(0.06); // a second voice joins from another quarter, behind
     yield () => a.dawn >= 0.999 && !g.locked;
     yield* this.finish(g);
