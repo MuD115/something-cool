@@ -17,6 +17,7 @@ export const DEFAULTS = {
   hints: true,
   readSpeed: 1, // subtitle time: 1.35 slow, 1 normal, 0.8 fast
   crouchMode: 'toggle', // 'toggle' | 'hold'
+  timedChoices: true, // a choice under fire has a few seconds (off: as long as it takes)
   lanes: 'standard', // Act Two sniper lanes: 'standard' | 'forgiving'
   vibration: true,
   focusCam: true, // the camera leans towards things to interact with

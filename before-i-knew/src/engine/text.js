@@ -30,13 +30,14 @@ export class Text {
     this.hintEl = $('hint');
     this.objEl = $('objective');
     this.toolsEl = $('tools');
-    this.lineTimer = 0;
-    this.lineId = 0;
-    this.floatId = 0; // captions keep their own count, so a spoken line can't strand one
+    // every line and caption gets a number of its own; subId and floatId are
+    // the ones showing now
+    this.count = 0;
+    this.subId = 0;
+    this.floatId = 0;
     // Lines and cards run on game time (tick), so a pause holds them up.
     this.clock = 0;
-    this.due = { line: null, float: null, card: null };
-    this.queue = [];
+    this.due = { line: null, float: null, card: null, choice: null };
     this.log = []; // every line said this session: { who, line, style }
     this.apply();
     settings.onChange((k) => {
@@ -68,7 +69,7 @@ export class Text {
 
   // who: [arabic, english] | null; line: [arabic, english]; style: '' | 'examine' | 'radio' | 'thought'
   say(who, line, dur = 4, style = '') {
-    const id = ++this.lineId;
+    const id = (this.subId = ++this.count);
     this.lineStart = this.clock;
     const last = this.log[this.log.length - 1];
     if (!last || last.line[1] !== line[1]) {
@@ -102,8 +103,8 @@ export class Text {
   }
 
   clearLine() {
-    this.lineId++;
-    this.floatId++;
+    this.subId = 0;
+    this.floatId = 0;
     this.sub.hidden = true;
     this.hideFloat();
   }
@@ -116,8 +117,7 @@ export class Text {
   // What Sami makes of a thing: a caption floating above it, not a subtitle.
   // placeFloat() keeps it over the thing each frame.
   float(line, dur = 4, style = 'examine') {
-    ++this.lineId;
-    const id = ++this.floatId;
+    const id = (this.floatId = ++this.count);
     this.lineStart = this.clock;
     const last = this.log[this.log.length - 1];
     if (!last || last.line[1] !== line[1]) {
@@ -143,7 +143,8 @@ export class Text {
     el.style.animation = 'none';
     void el.offsetWidth;
     el.style.animation = '';
-    this.sub.hidden = true;
+    // (it sits over its thing, clear of the subtitles: whoever is speaking
+    // is not cut off by it)
     this.due.float = { at: this.clock + dur, id };
     return id;
   }
@@ -189,7 +190,7 @@ export class Text {
     this.clock += dt;
     const d = this.due;
     if (d.line && this.clock >= d.line.at) {
-      if (this.lineId === d.line.id) this.sub.hidden = true;
+      if (this.subId === d.line.id) this.sub.hidden = true;
       d.line = null;
     }
     if (d.float && this.clock >= d.float.at) {
@@ -200,6 +201,7 @@ export class Text {
       this.card.classList.remove('show');
       d.card = null;
     }
+    if (d.choice && this.clock >= d.choice.at) this.hideChoice();
   }
 
   hideCard() {
@@ -210,6 +212,7 @@ export class Text {
   // options: [{ ar, en, note }]; returns via onPick(i)
   choice(prompt, options, onPick) {
     const el = this.choiceEl;
+    this.due.choice = null; // the last one's closing doesn't take this one with it
     el.innerHTML = '';
     if (prompt) {
       const p = document.createElement('p');
@@ -243,10 +246,11 @@ export class Text {
 
   pick(i) {
     this.choiceEl.querySelectorAll('.opt').forEach((b, k) => b.classList.add(k === i ? 'picked' : 'faded'));
-    setTimeout(() => this.hideChoice(), 500);
+    this.due.choice = { at: this.clock + 0.5 };
   }
 
   hideChoice() {
+    this.due.choice = null;
     this.choiceEl.classList.remove('show');
     this.choiceEl.hidden = true;
     this.choiceOpen = false;
@@ -339,6 +343,8 @@ const ICONS = {
     '<path d="M9 2.5v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><rect x="6.5" y="7.5" width="11" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 11.5h5M9.5 14h5M9.5 16.5h5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
   lighter:
     '<rect x="7" y="9" width="10" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 12.5h10" stroke="currentColor" stroke-width="1.2"/><path d="M12 7.5c-1.6-1.4-1-3.4.4-5 .3 1.4 1.8 2.3 1.2 4-.3.8-1 1.1-1.6 1z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" class="beam"/>',
+  camera:
+    '<rect x="3" y="7" width="18" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 7l1.2-2.5h4.6L15.5 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="13.2" r="3.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M18 10h.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   journal:
     '<path d="M6 3.5h11.5v17H6a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 6 3.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 3.5v17M11 8h4.5M11 11h4.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
   whitecloth:

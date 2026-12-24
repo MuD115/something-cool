@@ -137,9 +137,11 @@ game.onNotice = (id, line) => {
   (p.noticed[actKey(s)] ||= {})[id] = line;
   saveProgress(p);
 };
-function showSaved() {
+game.onScriptError = () => showSaved(t('scriptError'));
+function showSaved(msg = t('saved')) {
   const el = $('saved');
-  el.querySelector('.saved-t').textContent = t('saved');
+  el.querySelector('.saved-t').textContent = msg;
+  el.classList.toggle('long', msg !== t('saved'));
   el.classList.remove('show');
   void el.offsetWidth;
   el.classList.add('show');
@@ -418,10 +420,10 @@ function summary4(s) {
   const rows = [[ar ? '٤:٠٥' : '4:05', ar ? 'نزلتَ عن السطح، والأذان ما زال.' : 'You came down off the roof, the call to prayer still going on.']];
   rows.push([ar ? '٤:١٥' : '4:15', ar ? 'رجل بغالون ماء، وامرأة تكنس نصف بيتها، وولدان ذاهبان إلى درس لن يكون.' : 'A man with a jerrycan, a woman sweeping half a house, two boys going to a lesson that won’t happen.']);
   const h = { south: ['South, towards Ahmad.', 'جنوباً، نحو أحمد.'], tunnels: ['To the edge of town, to the tunnels.', 'إلى حدود البلدة، نحو الأنفاق.'], classroom: ['East, to Ahmad’s classroom.', 'شرقاً، إلى صفّ أحمد.'] }[s.h_choice];
-  rows.push([ar ? '٤:٢٥' : '4:25', h ? (ar ? `عند المفرق اخترتَ طريقاً: ${h[1]}` : `At the junction you chose a road: ${h[0]}`) : ar ? 'عند المفرق، كانت الليلة قد اختارت طريقك.' : 'At the junction, the night had already chosen your road.']);
   // the neighbours who remembered the afternoon
   const rem = (s.helped || []).filter((id) => (s.met || []).includes(id)).map((id) => NAMES[id][ar ? 0 : 1]);
   if (rem.length) rows.push([ar ? '٤:٢٠' : '4:20', ar ? `تذكّرك ${rem.join(' و')}.` : `${rem.join(' and ')} remembered you.`]);
+  rows.push([ar ? '٤:٢٥' : '4:25', h ? (ar ? `عند المفرق اخترتَ طريقاً: ${h[1]}` : `At the junction you chose a road: ${h[0]}`) : ar ? 'عند المفرق، كانت الليلة قد اختارت طريقك.' : 'At the junction, the night had already chosen your road.']);
   if (s.ending) rows.push([ar ? '٤:٣٠' : '4:30', optionFor(DECISIONS.find((d) => d.key === 'ending'), s.ending)[ar ? 2 : 1]]);
   return rows;
 }
@@ -430,7 +432,8 @@ function summary(s) {
   const ar = lang() === 'ar';
   const rows = DECISIONS.filter((d) => d.act === 'act1').map((d) => [d.time[ar ? 1 : 0], optionFor(d, s[d.key])[ar ? 2 : 1]]);
   const n = s.neighbourly || 0;
-  if (n) rows.push([ar ? '٤:٠٠' : '4:00', ar ? (n === 1 ? 'مددتَ يدك لجار في الطريق.' : `مددتَ يدك لجيرانك ${n} مرّات في الطريق.`) : n === 1 ? 'You lent a neighbour a hand on the way.' : `You lent the neighbours a hand ${n} times on the way.`]);
+  // (in its place in the hour: before the news, the last row)
+  if (n) rows.splice(rows.length - 1, 0, [ar ? '٣:٥٥' : '3:55', ar ? (n === 1 ? 'مددتَ يدك لجار في الطريق.' : `مددتَ يدك لجيرانك ${n} مرّات في الطريق.`) : n === 1 ? 'You lent a neighbour a hand on the way.' : `You lent the neighbours a hand ${n} times on the way.`]);
   return rows;
 }
 
@@ -459,24 +462,58 @@ function sheetDir(el) {
   el.dir = lang() === 'ar' ? 'rtl' : 'ltr';
 }
 
-function newGame() {
+const savedAt = () => `${t('checkpoints')[saved().checkpoint] || ''} (${t('times')[saved().checkpoint] || ''})`;
+
+// A small sheet over the menu: some words, a button to go on, one to go back.
+function sheet({ kicker = '', title, body = [], quiet = '', go, onGo }) {
   const note = $('note');
   sheetDir(note);
   note.innerHTML = `
-    <p class="kicker-small">${esc(t('noteKicker'))}</p>
-    <h2 id="note-h">${esc(t('noteTitle'))}</h2>
-    <p>${esc(t('noteBody'))}</p>
-    <p class="sheet-quiet">${esc(t('noteSound'))}</p>
-    <div class="sheet-btns"><button type="button" id="note-go" class="primary">${esc(t('begin'))}</button></div>`;
+    ${kicker ? `<p class="kicker-small">${esc(kicker)}</p>` : ''}
+    <h2 id="note-h">${esc(title)}</h2>
+    ${body.map((x) => `<p>${esc(x)}</p>`).join('')}
+    ${quiet ? `<p class="sheet-quiet">${esc(quiet)}</p>` : ''}
+    <div class="sheet-btns"><button type="button" id="note-go" class="primary">${esc(go)}</button><button type="button" id="note-back">${esc(t('cancel'))}</button></div>`;
   note.hidden = false;
   $('note-go').addEventListener('click', () => {
     note.hidden = true;
-    clearSave();
-    const s = freshState();
-    writeSave(s);
-    startGame(s);
+    onGo();
   });
+  $('note-back').addEventListener('click', closeSheet);
   $('note-go').focus();
+}
+function closeSheet() {
+  $('note').hidden = true;
+  if (menu.open) menu.render();
+  else if (mode === 'end') ($('end-next') || $('end-again'))?.focus();
+}
+
+function newGame() {
+  sheet({
+    kicker: t('noteKicker'),
+    title: t('noteTitle'),
+    body: [t('noteBody'), ...(saved() ? [t('replaceBody')(savedAt())] : [])],
+    quiet: t('noteSound'),
+    go: t('begin'),
+    onGo: () => {
+      clearSave();
+      const s = freshState();
+      writeSave(s);
+      startGame(s);
+    },
+  });
+}
+
+// Start somewhere from the Chapters page. A game in progress elsewhere is
+// only replaced once he's been asked.
+function startFrom(n) {
+  const go = () => {
+    writeSave(n);
+    startGame(n);
+  };
+  const s = saved();
+  if (!s || (actKey(s) === actKey(n) && s.checkpoint === n.checkpoint)) return go();
+  sheet({ title: t('replaceTitle'), body: [t('replaceBody')(savedAt())], go: t('replaceGo'), onGo: go });
 }
 
 // An act finished: unlock what follows, carry its state, and remember every
@@ -690,9 +727,7 @@ function chaptersPage(panel, m) {
     for (const cp of SCENES[key].slice(from)) {
       const st = p.scenes[key]?.[cp];
       item(t('times')[cp], sceneName(cp), st ? '' : t('sceneLocked'), !open || !st, () => {
-        const n = { ...st, checkpoint: cp, completed: false };
-        writeSave(n);
-        startGame(n);
+        startFrom({ ...st, checkpoint: cp, completed: false });
       }, ' scene');
     }
   };
@@ -700,18 +735,14 @@ function chaptersPage(panel, m) {
   scenes('act1', true);
   const open2 = p.unlocked.includes('act2r');
   item('II', t('chapter2'), open2 ? t('chapter2Sub') : t('chapter2Locked'), !open2, () => {
-    const n = act2For(p.carry);
-    writeSave(n);
-    startGame(n);
+    startFrom(act2For(p.carry));
   });
   scenes('act2r', open2);
   scenes('act2w', open2, 1);
   scenes('act2g', open2, 1);
   const open3 = p.unlocked.includes('act3r');
   item('III', t('chapter3'), open3 ? t('chapter3Sub') : t('chapter3Locked'), !open3, () => {
-    const n = act3For(p.carry2);
-    writeSave(n);
-    startGame(n);
+    startFrom(act3For(p.carry2));
   });
   scenes('act3r', open3);
   // the night walk, from each of its scenes (its first included)
@@ -720,9 +751,7 @@ function chaptersPage(panel, m) {
   scenes('act3v', open3 && p.unlocked.includes('act3v'), 0);
   const open4 = p.unlocked.includes('act4');
   item('IV', t('chapter4'), open4 ? t('chapter4Sub') : t('chapter4Locked'), !open4, () => {
-    const n = act4State(p.carry5);
-    writeSave(n);
-    startGame(n);
+    startFrom(act4State(p.carry5));
   });
   // the dawn street, and each ending reached, from the state it was reached with
   scenes('act4', open4);
@@ -1091,6 +1120,7 @@ const menu = new Menu($('menu'), {
     { group: 'gAccess' },
     { key: 'readSpeed', label: 'readSpeed', type: 'select', options: [[1.35, 'slow'], [1, 'normal'], [0.8, 'fast']] },
     { key: 'crouchMode', label: 'crouchMode', type: 'select', options: [['toggle', 'crouchToggle'], ['hold', 'crouchHold']] },
+    { key: 'timedChoices', label: 'timedChoices', type: 'toggle' },
     { key: 'lanes', label: 'lanes', type: 'select', options: [['standard', 'lanesStandard'], ['forgiving', 'lanesForgiving']] },
     { key: 'focusCam', label: 'focusCam', type: 'toggle' },
     { key: 'outlines', label: 'outlines', type: 'toggle' },
@@ -1122,12 +1152,71 @@ menu.showMain();
 input.onKey((e) => {
   const acts = input.actionsFor(e.code);
   if (!acts.includes('menu') || photo.active) return;
-  if (!$('note').hidden) {
-    $('note').hidden = true;
-    return;
-  }
+  if (!$('note').hidden) return closeSheet();
   if (mode === 'play') menu.toggle();
 });
+
+// Choices by the arrows (then Enter): the first press lights the first one.
+input.onKey((e) => {
+  if (!text.choiceOpen || menu.open || mode !== 'play') return;
+  const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.code];
+  if (d) moveFocus($('choice'), e.code === 'ArrowLeft' || e.code === 'ArrowRight' ? sideways($('choice'), d) : d);
+});
+
+// ------------------------------------------- menus and choices by gamepad --
+
+const sideways = (root, d) => (getComputedStyle(root).direction === 'rtl' ? -d : d);
+function moveFocus(root, d) {
+  const items = [...root.querySelectorAll('button, input, select, [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null);
+  if (!items.length) return;
+  const i = items.indexOf(document.activeElement);
+  const n = items[i < 0 ? (d > 0 ? 0 : items.length - 1) : (i + d + items.length) % items.length];
+  n.focus({ focusVisible: true });
+  n.scrollIntoView({ block: 'nearest' });
+}
+
+// D-pad or stick to move, A to choose, B to go back, Start for the menu.
+function padUi() {
+  const u = input.ui;
+  document.body.dataset.device = input.device || 'keys';
+  if (!u.size) return;
+  const note = $('note');
+  if (u.has('start')) {
+    input.pressed.clear();
+    if (!note.hidden) closeSheet();
+    else if (photo.active) photo.close();
+    else if (mode === 'play') menu.toggle();
+    return;
+  }
+  const root = !note.hidden ? note : photo.active ? $('photo') : mode === 'end' && !$('end').hidden ? $('end') : menu.open ? $('menu') : text.choiceOpen ? $('choice') : null;
+  if (!root) return;
+  input.pressed.clear(); // it was meant for the menu, not for Sami
+  const at = root.contains(document.activeElement) ? document.activeElement : null;
+  if (u.has('b')) {
+    if (root === note) closeSheet();
+    else if (root === $('photo')) photo.close();
+    else if (root === $('menu')) menu.back();
+    return;
+  }
+  if (u.has('a')) {
+    if (!at) moveFocus(root, 1);
+    else if (at.tagName === 'SELECT') {
+      at.selectedIndex = (at.selectedIndex + 1) % at.options.length;
+      at.dispatchEvent(new Event('change'));
+    } else at.click();
+    return;
+  }
+  const side = (u.has('right') ? 1 : 0) - (u.has('left') ? 1 : 0);
+  const down = (u.has('down') ? 1 : 0) - (u.has('up') ? 1 : 0);
+  if (side && at?.type === 'range') {
+    at[sideways(at, side) > 0 ? 'stepUp' : 'stepDown']();
+    at.dispatchEvent(new Event('input'));
+  } else if (side && at?.tagName === 'SELECT') {
+    at.selectedIndex = (at.selectedIndex + sideways(at, side) + at.options.length) % at.options.length;
+    at.dispatchEvent(new Event('change'));
+  } else if (root === $('photo') && side) return; // the stick moves the camera there
+  else if (down || side) moveFocus(root, down || sideways(root, side));
+}
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && mode === 'play' && !menu.open && !photo.active) menu.showPause();
@@ -1203,11 +1292,25 @@ let last = performance.now();
 let time = 0;
 let frames = 0;
 let fpsT = 0;
+let failed = ''; // the last error reported, so one that repeats is said once
 function frame(now) {
+  // asked for first: whatever goes wrong below, the game isn't left frozen
+  requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
+  if (window.game?.manual) return; // (a test is stepping the game itself)
+  try {
+    step(dt);
+  } catch (err) {
+    if (String(err) !== failed) console.error(err);
+    failed = String(err);
+  }
+  input.endFrame();
+}
+function step(dt) {
   time += dt;
   input.poll();
+  padUi();
   if (mode === 'title') {
     game.time += dt;
     game.effects.update(dt);
@@ -1220,7 +1323,6 @@ function frame(now) {
     else if (!menu.open) for (let i = 0; i < steps; i++) game.update(dt);
     if (!window.game?.noRender) game.render(time);
   }
-  input.endFrame();
 
   frames++;
   fpsT += dt;
@@ -1233,7 +1335,6 @@ function frame(now) {
       resize();
     }
   }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 

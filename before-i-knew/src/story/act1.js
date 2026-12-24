@@ -31,7 +31,6 @@ const SPOT_SIT = { ...POSES.sitChair, head: 0.05, armN: 0.75, foreN: 2.95 };
 // Pause between lines so the dialogue breathes.
 const GAP = 0.45;
 const CAT_LINE = ['بسّة. مو جوعانة أكتر من أي حدا هون. وعم تستنى نفس الشي: إنو يخلص.', 'A cat. No hungrier than anyone else here. Waiting for the same thing: for it to end.'];
-// (not in the script: a placeholder for the stroke)
 const STROKE_LINE = ['خلّتني. للحظة، ما في غير شي دافي تحت إيدي.', 'It lets me. For a moment, there’s only something warm under my hand.'];
 
 function* talk(g, lines) {
@@ -532,6 +531,7 @@ export const ACT1 = {
   *jetStrike(g) {
     const p = g.player;
     g.a.heliWarn = g.time;
+    g.a.jet = true; // (nobody stops to talk with a jet coming in)
     g.sound.score?.mood('danger', 3);
     g.a.sunK = Math.max(g.a.sunK, 0.4);
     g.sound.radio(2.4);
@@ -544,7 +544,8 @@ export const ACT1 = {
     g.a.jetFly = { t0: tOver - 0.7, dur: 1.4, x0: p.x * 0.35 - 1300, x1: p.x * 0.35 + 1300 };
     g.prompt('prone', 'انبطح!', 'Get down!');
     const t0 = g.time;
-    yield () => p.stance === 'prone' || g.time - t0 > 4.3;
+    // (or he walks on as if it weren't there, and gets as far as the school)
+    yield () => p.stance === 'prone' || g.time - t0 > 4.3 || p.x > X.scrap - 260;
     g.prompt(null);
     g.lock();
     if (p.stance !== 'prone') {
@@ -574,6 +575,7 @@ export const ACT1 = {
     g.sound.radio(2.2);
     yield* g.say(RADIO, ['...ضربة حربي... عالحارة القبلية... ضربة حربي...', '...airstrike... the southern quarter... airstrike...'], 4, 'radio');
     g.lock(false);
+    g.a.jet = false;
     g.prompt('jump', 'قِف', 'Get up');
     yield () => p.stance === 'stand';
     g.prompt(null);
@@ -629,7 +631,7 @@ export const ACT1 = {
       box: [70, 182],
       by: 40,
       sil: (c) => g.layla?.draw(c),
-      enabled: () => !g.a.laylaTalked && !g.a.shelling,
+      enabled: () => !g.a.laylaTalked && !g.a.shelling && !g.a.jet,
       use: () => {
         g.a.laylaTalked = true;
         g.runner.run(this.laylaTalk(g));
@@ -1061,8 +1063,6 @@ export const ACT1 = {
       return k >= 1;
     };
     g.line(null, STROKE_LINE, 5, 'examine');
-    const e = g.text.log[g.text.log.length - 1];
-    if (e?.line === STROKE_LINE) e.draft = true; // "[draft]" in the log
     cat.lean = 0;
     cat.blink = 0;
     p.override = rest;

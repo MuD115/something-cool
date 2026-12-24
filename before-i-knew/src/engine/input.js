@@ -58,6 +58,8 @@ export class Input {
     this.keys = new Set();
     this.touch = new Set();
     this.padPrev = {};
+    this.ui = new Set(); // what the pad asks of a menu or a choice this frame
+    this.uiHeld = {};
     this.listeners = [];
     this.capture = null; // rebinding: next key goes here
 
@@ -81,7 +83,10 @@ export class Input {
       for (const fn of this.listeners) fn(e);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.touch.clear();
+    });
   }
 
   bindings() {
@@ -124,11 +129,22 @@ export class Input {
     for (const a of this.touch) this.down.add(a);
 
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    this.ui.clear();
+    const uiNow = { up: false, down: false, left: false, right: false, a: false, b: false, start: false };
     for (const pad of pads) {
       if (!pad) continue;
+      const btn = (i) => !!pad.buttons[i]?.pressed;
+      uiNow.up ||= btn(12) || pad.axes[1] < -0.55;
+      uiNow.down ||= btn(13) || pad.axes[1] > 0.55;
+      uiNow.left ||= btn(14) || pad.axes[0] < -0.55;
+      uiNow.right ||= btn(15) || pad.axes[0] > 0.55;
+      uiNow.a ||= btn(0) || btn(2);
+      uiNow.b ||= btn(1);
+      uiNow.start ||= btn(9);
       const ax = pad.axes[0] || 0;
       if (ax < -0.4 || pad.buttons[14]?.pressed) this.down.add('left');
       if (ax > 0.4 || pad.buttons[15]?.pressed) this.down.add('right');
+      if (Math.abs(ax) > 0.4) this.device = 'pad';
       if (Math.abs(ax) > 0.9) this.down.add('run');
       for (const a in PAD) {
         const on = !!pad.buttons[PAD[a]]?.pressed;
@@ -141,6 +157,23 @@ export class Input {
       }
       if (pad.buttons[13]?.pressed && !this.padPrev.dpadDown) this.pressed.add('crouch');
       this.padPrev.dpadDown = !!pad.buttons[13]?.pressed;
+    }
+    // a press counts once; a held direction repeats, as a held key does
+    const now = performance.now();
+    for (const k in uiNow) {
+      if (!uiNow[k]) {
+        this.uiHeld[k] = 0;
+        continue;
+      }
+      const dir = k === 'up' || k === 'down' || k === 'left' || k === 'right';
+      if (!this.uiHeld[k]) {
+        this.ui.add(k);
+        this.uiHeld[k] = now + 420;
+        this.device = 'pad';
+      } else if (dir && now > this.uiHeld[k]) {
+        this.ui.add(k);
+        this.uiHeld[k] = now + 130;
+      }
     }
   }
 

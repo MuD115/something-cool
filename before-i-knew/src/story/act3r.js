@@ -204,6 +204,7 @@ export const ACT3R = {
       g.fade = k;
       yield 0.05;
     }
+    g.fade = 0;
     yield 5;
     // the torch: first, just enough light to see the ground
     g.lock(false);
@@ -417,11 +418,11 @@ export const ACT3R = {
     look('drawing', X2.drawing, floorY(2) - 130, 'drawing', { box: [60, 44], by: 10 });
     look('stove', X2.stove, floorY(2) - 40, 'stove', { box: [50, 50], by: 20 });
     look('heights', X2.heights, floorY(4) - 110, 'heights', { box: [84, 196], by: 18 });
-    L.add({ id: 'stairs1', x: X2.stairs1[0] + 30, y: -100, range: 70, urgent: true, label: ['اصعد الدرج', 'Climb the stairs'], box: [80, 160], by: 20, enabled: () => !a.climbing && g.player.y > -30, use: () => g.runner.run(this.flight(g, X2.stairs1, 1, 2)) });
+    L.add({ id: 'stairs1', x: X2.stairs1[0] + 30, y: -100, range: 70, urgent: true, label: ['اصعد الدرج', 'Climb the stairs'], box: [80, 160], by: 20, enabled: () => !a.climbing && !a.down && g.player.y > -30, use: () => g.runner.run(this.flight(g, X2.stairs1, 1, 2)) });
     L.add({ id: 'stairs2', x: X2.stairs2[0] + 30, y: floorY(2) - 100, range: 70, urgent: true, label: ['اصعد الدرج', 'Climb the stairs'], box: [80, 160], by: 20, enabled: () => !a.climbing && g.player.y > floorY(3) + 50 && g.player.y < floorY(2) + 50, use: () => g.runner.run(this.climb2(g)) });
     L.add({ id: 'stairs4', x: X2.stairs4[0] + 30, y: floorY(4) - 100, range: 70, urgent: true, label: ['اصعد الدرج', 'Climb the stairs'], box: [80, 160], by: 20, enabled: () => !a.climbing && g.player.y > floorY(5) + 50 && g.player.y < floorY(4) + 50, use: () => g.runner.run(this.climb4(g)) });
     L.add({ id: 'hole', x: X2.hole, y: floorY(5) - 110, range: 90, urgent: true, label: ['انظر من الفتحة', 'Look out'], box: [60, 150], bx: 80, by: 30, enabled: () => !a.viewed && Math.abs(g.player.y - floorY(5)) < 20, use: () => g.runner.run(this.view(g)) });
-    L.add({ id: 'pipe', x: X2.pipe - 10, y: floorY(4) - 60, range: 60, urgent: true, label: ['انزل على القسطل', 'Climb down the pipe'], box: [30, 120], bx: 10, by: 20, enabled: () => !a.down && Math.abs(g.player.y - floorY(4)) < 20, use: () => g.runner.run(this.pipe(g)) });
+    L.add({ id: 'pipe', x: X2.pipe - 10, y: floorY(4) - 60, range: 60, urgent: true, label: ['انزل على القسطل', 'Climb down the pipe'], box: [30, 120], bx: 10, by: 20, enabled: () => a.viewed && !a.down && Math.abs(g.player.y - floorY(4)) < 20, use: () => g.runner.run(this.pipe(g)) });
     L.add({ id: 'blanket', x: X2.blanket, y: -40, range: 80, urgent: true, label: ['أمسك أطراف الحرام', 'Take the edges of the blanket'], box: [150, 30], by: 25, enabled: () => !a.dragged && g.player.stance === 'prone', use: () => g.runner.run(this.drag(g)) });
     const cp = s.checkpoint;
     if (cp === 'floor4') p.place(X2.f4edge - 60, floorY(4));
@@ -455,6 +456,7 @@ export const ACT3R = {
         g.fade = k;
         yield 0.05;
       }
+      g.fade = 0;
       yield 5;
       g.lock(false);
       yield* say(g, 'building');

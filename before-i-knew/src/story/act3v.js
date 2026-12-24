@@ -549,8 +549,8 @@ export const ACT3V = {
     // the crowd begins to move, down the main street
     crowd.forEach((w, i) => g.runner.run(g.walkNpc(w, c + 300 + i * 40, { speedScale: 0.42 + (i % 4) * 0.03 })));
     a.chanting = true;
-    a.nextChant = g.time + 1.2;
-    yield 3.6;
+    a.nextChant = g.time + 1;
+    yield 4.6;
     ahmad.f = -1;
     ahmad.override = { ...POSES.stand, head: 0.05 };
     yield* say(g, 'go');
@@ -835,7 +835,8 @@ export const ACT3V = {
     // the protest: the chant, again and again, and Ahmad beside him
     if (a.chanting && g.time > a.nextChant) {
       a.nextChant = g.time + 3.6;
-      line(g, 'chant');
+      // under whatever is being said to him, never over it
+      if (!g.speaking) line(g, 'chant');
     }
     if (a.follow) {
       const w = a.follow;

@@ -964,7 +964,8 @@ function* lendHand(g, w) {
     const prop = p.rig.prop;
     p.rig.prop = (c, hN) => T.tool(c, hN, p.rig.pose, ((p.time - t0) / w.work.period) % 1, p.time, p);
     yield H.dur;
-    yield* g.say(who, HELP_LINES[kind], 3.2);
+    g.chatter(who, HELP_LINES[kind], 3.2);
+    yield 1.2;
     p.override = null;
     p.rig.prop = prop;
     yield* g.walkPlayer(home + w.f * 120);
@@ -977,8 +978,8 @@ function* lendHand(g, w) {
     p.override = { ...POSES.stand, ...H.pose };
     g.sound.cloth?.();
     yield H.dur * 0.6;
-    yield* g.say(who, HELP_LINES[kind], 3.2);
-    yield H.dur * 0.4;
+    g.chatter(who, HELP_LINES[kind], 3.2);
+    yield 1.6 + H.dur * 0.4;
     p.override = null;
   }
   g.state.neighbourly = (g.state.neighbourly || 0) + 1;
@@ -1084,7 +1085,7 @@ export function tickLife(g, danger) {
     if (w.greet && !w.greeted && !danger && !g.locked && w.visible && p && Math.abs(p.x - w.x) < 170) {
       w.greeted = true;
       const helped = (g.state.helped || []).includes(w.who);
-      g.line(NAMES[w.who], w.greet[helped ? 'yes' : 'no'], 4.5);
+      g.chatter(NAMES[w.who], w.greet[helped ? 'yes' : 'no'], 4.5, { wait: 6 });
       g.state.met = [...new Set([...(g.state.met || []), w.who])];
     }
   }

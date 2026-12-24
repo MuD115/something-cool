@@ -96,6 +96,7 @@ export class Runner {
   constructor() {
     this.tasks = [];
     this.time = 0;
+    this.onError = null; // (err) when a script throws: it ends, the rest go on
   }
 
   run(gen) {
@@ -106,6 +107,15 @@ export class Runner {
   }
 
   step(task) {
+    try {
+      this.advance(task);
+    } catch (err) {
+      task.done = true;
+      this.onError?.(err);
+    }
+  }
+
+  advance(task) {
     while (!task.done) {
       if (task.wait > 0 || (task.until && !task.until())) return;
       task.until = null;

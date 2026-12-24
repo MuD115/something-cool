@@ -238,6 +238,8 @@
   .opt:nth-child(3) { animation-delay: 0.14s; }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
   .opt:hover, .opt:focus-visible { background: rgba(40, 46, 28, 0.94); border-color: var(--leaf); outline: none; transform: translateY(-2px); }
+  /* moved about by a gamepad: always show where you are */
+  body[data-device='pad'] :is(.opt, .menu-btn, .menu-back, .menu-link, .menu-key, .sheet button, .photo-btns button, .menu select, .menu input, .end-after-link):focus { outline: 2px solid var(--leaf); outline-offset: 2px; }
   .opt kbd { font-size: max(12px, calc(var(--t) * 0.95)); min-width: 2em; min-height: 2em; border-radius: 50%; padding: 0; }
   .opt-text { display: grid; gap: 0.1em; text-align: start; }
   .opt .ar { font-size: max(16px, calc(var(--t) * 1.55)); line-height: 1.4; font-weight: 600; text-align: right; }
@@ -622,6 +624,8 @@
   /* ------------------------------------------------ saved, photo mode --- */
   #saved { position: absolute; z-index: 12; inset-inline-end: calc(var(--u) * 1.4); bottom: calc(var(--u) * 1.2); display: flex; gap: 0.5em; align-items: center; font: 500 max(10px, calc(var(--u) * 0.7)) / 1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dust); opacity: 0; pointer-events: none; }
   #stage[data-lang='ar'] #saved { font-family: var(--arabic); letter-spacing: 0; }
+  #saved.long { text-transform: none; letter-spacing: 0; max-width: 44ch; line-height: 1.4; }
+  #saved.long.show { animation-duration: 7s; }
   #saved.show { animation: savedShow 1.9s ease both; }
   #saved .saved-ring { width: 0.95em; height: 0.95em; border-radius: 50%; border: 1.5px solid var(--leaf); border-top-color: transparent; animation: spin 0.9s linear infinite; }
   @keyframes savedShow { 0% { opacity: 0; } 15%, 75% { opacity: 1; } 100% { opacity: 0; } }

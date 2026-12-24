@@ -27,7 +27,7 @@ import { POSES } from '../rigs/person.js';
 import { Cat } from '../rigs/cat.js';
 import { writeSave } from '../engine/save.js';
 import { lines, tween, fadeTo, actor, clearPeople, moveTo, floorSolid, rampSolids, groundFrom } from './kit.js';
-import { populate } from './life.js';
+import { populate, tickLife } from './life.js';
 import { MEM } from './act3v-map.js';
 import { X5, END, NOMANS, TUNNEL, SCHOOL, RUBBLE } from './act4-map.js';
 import { LINES, WHO, CARDS, CHOICE_H } from './act4-lines.js';
@@ -514,15 +514,18 @@ export const ACT4 = {
     g.camOverride = null;
     g.lock(false);
     // he stays; the grapes over the grave
-    yield () => a.sawGrapes;
-    g.lock();
-    clearPeople(g);
-    yield* say(g, 'grapes');
-    p.f = GRAVE_X > p.x ? 1 : -1;
-    p.override = KNEEL_HAND;
-    yield 4;
-    p.override = null;
-    g.lock(false);
+    // (or he goes when he's ready, without looking up)
+    yield () => a.sawGrapes || p.x < GATE_X + 40;
+    if (a.sawGrapes) {
+      g.lock();
+      clearPeople(g);
+      yield* say(g, 'grapes');
+      p.f = GRAVE_X > p.x ? 1 : -1;
+      p.override = KNEEL_HAND;
+      yield 4;
+      p.override = null;
+      g.lock(false);
+    }
     // he walks out through the gate, towards whatever the day requires
     yield () => p.x < GATE_X + 40;
     yield* this.closing(g, 2, 10);
@@ -787,6 +790,7 @@ export const ACT4 = {
     const a = g.a;
     const p = g.player;
     const input = g.input;
+    if (a.mem === null) tickLife(g, false);
     g.lastDt = dt;
     g.cat?.update(dt);
 
@@ -887,8 +891,6 @@ export const ACT4 = {
       g.sound.tone(1800, 0.04, { vol: 0.02, to: 900 });
     }
   },
-
-  drawProps() {},
 
   leave(g) {
     closeCamera(g);

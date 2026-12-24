@@ -40,6 +40,7 @@ export class Game {
     this.state = state;
     this.level = new Level(act.bounds ? { bounds: act.bounds } : undefined);
     this.runner = new Runner();
+    this.runner.onError = (err) => this.recover(err);
     this.effects = new Effects();
     this.player = new Walker(this.level, 'sami');
     this.player.idles = true;
@@ -91,7 +92,10 @@ export class Game {
     this.promptInfo = null;
     this.anchor = null;
     this.floatAt = null;
-    this.skipId = 0;
+    this.skipped = [];
+    this.speechEnd = 0; // when the line being spoken is over
+    this.chatEnd = 0; // when small talk is over
+    this.chat = null; // small talk waiting for a gap
     this.text.objective(null);
     act.build(this);
     this.snapCamera();
@@ -168,6 +172,7 @@ export class Game {
       this.floatAt = a && this.time - this.anchorAt < 12 && Math.abs(a.x + (a.bx || 0) - this.player.x) < 320 ? a : null;
       return this.text.float(line, d, style);
     }
+    this.speechEnd = this.time + d;
     return this.text.say(who, line, d, style);
   }
 
@@ -184,12 +189,14 @@ export class Game {
   }
 
   *say(who, line, dur = null, style = '') {
+    // a neighbour's word already begun is let finish (it's short)
+    if (this.chatEnd > this.time) yield () => this.time >= this.chatEnd;
     const d = this.dur(line, dur);
     const id = this.show(who, line, d, style);
     this.sound.score?.speak(d);
     const end = this.time + d;
     // held Skip moves on once the line has been up a moment
-    yield () => this.time >= end || this.skipId === id;
+    yield () => this.time >= end || this.skipped.includes(id);
   }
 
   // Show a line without waiting for it.
@@ -199,12 +206,45 @@ export class Game {
     this.sound.score?.speak(d);
   }
 
+  // Small talk, which must never cost a line of the story: it waits for a
+  // gap in what's being said, and is let go if none comes in time.
+  chatter(who, line, dur = null, { wait = 8 } = {}) {
+    this.chat = { who, line, dur, until: this.time + wait };
+  }
+
+  // Is anyone speaking, or about to (the breath between two lines)?
+  get speaking() {
+    return this.time < this.speechEnd + 0.7;
+  }
+
+  updateChat() {
+    const c = this.chat;
+    if (!c || this.speaking || this.text.choiceOpen) return;
+    this.chat = null;
+    if (this.time > c.until) return;
+    this.line(c.who, c.line, c.dur);
+    this.chatEnd = this.speechEnd;
+  }
+
+  // A script threw: say so in the console, and give the player back his body
+  // so the act can still be walked, or restarted from its checkpoint.
+  recover(err) {
+    console.error(err);
+    this.lock(false);
+    this.gate = null;
+    this.stanceLock = null;
+    this.autoWalk = null;
+    this.camOverride = null;
+    this.fade = 0;
+    this.onScriptError?.(err);
+  }
+
   *choose(prompt, options, { timed = 0, def = 0 } = {}) {
     this.picked = null;
     this.sound.sting();
     this.text.choice(prompt, options, (i) => this.pick(i));
     this.choiceStart = this.time;
-    this.choiceTimed = timed;
+    this.choiceTimed = this.settings.get('timedChoices') === false ? 0 : timed;
     this.choiceDefault = def;
     yield () => this.picked !== null;
     return this.picked;
@@ -553,13 +593,15 @@ export class Game {
 
     // prompts step aside once obeyed, or after a while
     this.updatePrompt(dt);
+    this.updateChat();
 
     // Skip: one press moves on to the next line (never past a choice), and
     // holding it keeps going, a line at a time
     if (!this.text.choiceOpen && this.text.lineUp()) {
       const up = this.text.clock - (this.text.lineStart || 0);
       if ((input.hit('skip') && up > 0.15) || (input.held('skip') && up > 0.55)) {
-        this.skipId = this.text.lineId;
+        this.skipped = [this.text.subId, this.text.floatId];
+        this.speechEnd = this.chatEnd = this.time;
         this.text.clearLine();
       }
     }
