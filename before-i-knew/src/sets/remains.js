@@ -1516,7 +1516,7 @@ export function dawnClassroomLook(g, k = 0) {
   if (torch) lights.push(torch);
   return {
     ambient: [0.27, 0.26, 0.31],
-    lights: lights.slice(0, 4),
+    lights,
     groundShadow: 0.6,
     bloom: 0.7,
     exposure: 1.0,
@@ -2488,7 +2488,7 @@ export function rubbleLook(g, k = 0) {
   if (torch) lights.push(torch);
   return {
     ambient: mixc([0.13, 0.15, 0.26], [0.19, 0.2, 0.28], smooth(0, 1, k)),
-    lights: lights.slice(0, 4),
+    lights,
     groundShadow: 0.65,
     bloom: lerp(0.45, 0.6, k),
     exposure: 1.0,

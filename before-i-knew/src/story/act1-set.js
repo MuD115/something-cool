@@ -748,13 +748,13 @@ export function drawStreet(R, g) {
     c.fillStyle = '#2a231d';
     for (let i = 0; i < 26; i++) {
       const fx = -400 + i * 480 + r() * 200;
-      const h = 20 + r() * 50;
+      const h = 20 + r() * 40;
       c.beginPath();
-      c.moveTo(fx - 60, 200);
-      c.lineTo(fx - 40, 60 - h);
-      c.lineTo(fx + 10, 50 - h * 1.2);
-      c.lineTo(fx + 50, 70 - h * 0.6);
-      c.lineTo(fx + 70, 200);
+      c.moveTo(fx - 60, 260);
+      c.lineTo(fx - 40, 112 - h);
+      c.lineTo(fx + 10, 104 - h * 1.2);
+      c.lineTo(fx + 50, 118 - h * 0.6);
+      c.lineTo(fx + 70, 260);
       c.fill();
     }
   });
@@ -792,41 +792,187 @@ export function drawStreet(R, g) {
 
 // ---------------------------------------------------------- the stairwell --
 
+// The school's basement: a flight down from a doorway with the day in it, and
+// a long low room where the children wait out the shelling. Their satchels
+// hang on hooks with their names; a lesson got as far as three letters.
+const STEP_N = 10;
 export function drawStairwell(R, g) {
   const t = g.time;
+  const x0 = -760; // the top of the flight, at the door
+  const step = (i) => [x0 + 60 + i * 30, -330 + i * 33];
   R.paint((c) => {
-    c.fillStyle = '#3a342d';
-    c.fillRect(-900, -700, 1800, 1400);
-    // stairs down from the doorway, top left
-    c.fillStyle = '#4d463d';
-    for (let i = 0; i < 12; i++) c.fillRect(-620 + i * 55, -420 + i * 36, 60, 400);
-    c.fillStyle = '#2b2621';
-    c.fillRect(-900, 0, 1800, 400);
-    // cracks and a child's chalk drawing on the wall
-    c.strokeStyle = 'rgba(20,16,12,0.6)';
+    c.fillStyle = '#6a6152';
+    c.fillRect(-1100, -760, 2400, 1000);
+    // a band of green gloss paint to shoulder height, as in every school
+    c.fillStyle = '#4b5f54';
+    c.fillRect(-1100, -128, 2400, 128);
+    c.fillStyle = '#39493f';
+    c.fillRect(-1100, -131, 2400, 4);
+  });
+  R.surface((c) => c.rect(-1100, -760, 2400, 762), 'plaster', { scale: 1.1, seed: 12, alpha: 0.7 });
+  R.paint((c) => {
+    // where the paint has come away
+    const r = rng(77);
+    for (let i = 0; i < 26; i++) {
+      const x = -700 + r() * 1500;
+      const y = -20 - r() * 330;
+      const w = 10 + r() * 34;
+      c.fillStyle = `rgba(${r() < 0.5 ? '148,136,116' : '62,54,45'},${0.25 + r() * 0.25})`;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + w * 0.6, y - w * 0.4);
+      c.lineTo(x + w, y + w * 0.2);
+      c.lineTo(x + w * 0.4, y + w * 0.5);
+      c.fill();
+    }
+    // a crack, down from the ceiling
+    c.strokeStyle = 'rgba(24,19,15,0.7)';
     c.lineWidth = 2;
     c.beginPath();
-    c.moveTo(80, -500);
-    c.lineTo(120, -380);
-    c.lineTo(90, -300);
+    c.moveTo(38, -430);
+    c.lineTo(66, -350);
+    c.lineTo(48, -290);
+    c.lineTo(72, -232);
     c.stroke();
-    c.strokeStyle = 'rgba(220,210,190,0.5)';
+    // chalk: a house, a sun, two people holding hands; and three letters
+    c.strokeStyle = 'rgba(228,220,200,0.6)';
+    c.lineWidth = 2.2;
+    c.lineJoin = 'round';
     c.beginPath();
-    c.arc(300, -260, 26, 0, Math.PI * 2);
-    c.moveTo(300, -234);
-    c.lineTo(300, -170);
-    c.moveTo(270, -210);
-    c.lineTo(330, -210);
+    c.rect(262, -196, 46, 40);
+    c.moveTo(256, -196);
+    c.lineTo(285, -224);
+    c.lineTo(314, -196);
+    c.moveTo(352, -232);
+    c.arc(342, -232, 10, 0, Math.PI * 2);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      c.moveTo(342 + Math.cos(a) * 14, -232 + Math.sin(a) * 14);
+      c.lineTo(342 + Math.cos(a) * 20, -232 + Math.sin(a) * 20);
+    }
+    for (const x of [336, 360]) {
+      c.moveTo(x + 5, -196);
+      c.arc(x, -196, 5, 0, Math.PI * 2);
+      c.moveTo(x, -191);
+      c.lineTo(x, -172);
+      c.lineTo(x - 5, -158);
+      c.moveTo(x, -172);
+      c.lineTo(x + 5, -158);
+    }
+    c.moveTo(336, -184);
+    c.lineTo(360, -184);
+    c.stroke();
+    c.fillStyle = 'rgba(228,220,200,0.62)';
+    c.font = '34px "Aref Ruqaa", serif';
+    c.textAlign = 'center';
+    c.direction = 'rtl';
+    c.fillText('ا  ب  ت', 170, -196);
+    c.direction = 'ltr';
+  });
+  // the flight, solid underneath, and its rail
+  R.paint((c) => {
+    for (let i = 0; i < STEP_N; i++) {
+      const [x, y] = step(i);
+      c.fillStyle = '#4c463d';
+      c.fillRect(x, y, 32, 400);
+      c.fillStyle = '#8a7f6d';
+      c.fillRect(x, y, 34, 4);
+      c.fillStyle = 'rgba(0,0,0,0.3)';
+      c.fillRect(x, y + 4, 32, 7);
+    }
+    c.fillStyle = '#4c463d';
+    c.fillRect(x0 - 340, -330, 400, 600); // the landing at the door
+    c.fillStyle = '#8a7f6d';
+    c.fillRect(x0 - 340, -330, 400, 4);
+  });
+  R.cast((c) => {
+    c.strokeStyle = '#2b2a28';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(step(0)[0], step(0)[1] - 84);
+    c.lineTo(step(STEP_N - 1)[0] + 34, step(STEP_N - 1)[1] - 84);
+    c.lineTo(step(STEP_N - 1)[0] + 34, 0);
+    for (let i = 1; i < STEP_N; i += 2) {
+      c.moveTo(step(i)[0] + 6, step(i)[1]);
+      c.lineTo(step(i)[0] + 6, step(i)[1] - 82);
+    }
     c.stroke();
   });
+  // the doorway at the top: the afternoon, white after the dark
   R.glow((c) => {
-    // daylight from the doorway above
-    const g2 = c.createLinearGradient(-700, -700, -300, -200);
-    g2.addColorStop(0, 'rgba(230,215,185,0.9)');
-    g2.addColorStop(1, 'rgba(230,215,185,0)');
+    c.fillStyle = 'rgba(240,222,186,0.95)';
+    c.fillRect(x0 - 60, -330 - 205, 92, 205);
+    const g2 = c.createRadialGradient(x0 - 10, -420, 20, x0 - 10, -420, 460);
+    g2.addColorStop(0, 'rgba(230,205,160,0.42)');
+    g2.addColorStop(1, 'rgba(230,205,160,0)');
     c.fillStyle = g2;
-    c.fillRect(-900, -700, 500, 300);
+    c.fillRect(x0 - 460, -880, 920, 920);
+    // a slant of it falls down the stairs, thick with dust
+    const s = c.createLinearGradient(x0, -500, -330, 0);
+    s.addColorStop(0, 'rgba(230,205,160,0.2)');
+    s.addColorStop(1, 'rgba(230,205,160,0)');
+    c.fillStyle = s;
+    c.beginPath();
+    c.moveTo(x0 + 32, -535);
+    c.lineTo(-250, 0);
+    c.lineTo(-560, 0);
+    c.lineTo(x0 + 32, -330);
+    c.fill();
   });
+  // what a school keeps under its stairs, and the days have added
+  R.cast((c) => {
+    // a rail of hooks: five satchels, five names
+    c.fillStyle = '#3d2f22';
+    c.fillRect(-250, -176, 250, 7);
+    const cols = ['#8c3a30', '#2f5d86', '#6d6a34', '#7c4a7a', '#a87436'];
+    for (let i = 0; i < 5; i++) {
+      const x = -232 + i * 50;
+      const sw = Math.sin(t * 1.2 + i * 1.7) * 1.2;
+      c.strokeStyle = '#2a2018';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(x, -172);
+      c.lineTo(x + sw, -150);
+      c.stroke();
+      c.fillStyle = cols[i];
+      c.beginPath();
+      c.roundRect(x - 13 + sw, -152, 26, 30, 4);
+      c.fill();
+      c.fillStyle = 'rgba(0,0,0,0.25)';
+      c.fillRect(x - 13 + sw, -140, 26, 3);
+    }
+    // small desks, stacked against the wall to make room to sit
+    c.fillStyle = '#6b4a2e';
+    for (const [x, y] of [[396, 0], [474, 0], [432, -58]]) {
+      c.fillRect(x, y - 58, 66, 6);
+      c.fillRect(x + 4, y - 52, 5, 52);
+      c.fillRect(x + 57, y - 52, 5, 52);
+      c.fillRect(x + 6, y - 30, 54, 4);
+    }
+    // jerrycans, a folded blanket, a tin of biscuits
+    c.fillStyle = '#b8932a';
+    c.fillRect(300, -34, 26, 34);
+    c.fillRect(306, -40, 10, 7);
+    c.fillStyle = '#7a4a42';
+    c.beginPath();
+    c.roundRect(334, -18, 48, 18, 5);
+    c.fill();
+  });
+  R.paint((c) => {
+    c.fillStyle = 'rgba(236,228,208,0.55)';
+    for (let i = 0; i < 5; i++) c.fillRect(-243 + i * 50, -190, 22, 8); // the name cards
+    // the floor
+    c.fillStyle = '#4a4238';
+    c.fillRect(-1100, 0, 2400, 400);
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    c.fillRect(-1100, 0, 2400, 5);
+    // a mat for the little ones
+    c.fillStyle = '#7d3f34';
+    c.fillRect(70, 0, 200, 7);
+    c.fillStyle = '#c9a662';
+    for (let i = 0; i < 9; i++) c.fillRect(80 + i * 21, 2, 9, 2.4);
+  });
+  R.surface((c) => c.rect(-1100, 0, 2400, 300), 'pavers', { scale: 0.9, seed: 4, alpha: 0.5 });
   for (const w of g.stairKids || []) R.cast((c) => w.draw(c));
   R.cast((c) => g.player.draw(c));
   g.effects.draw(R);
@@ -834,17 +980,26 @@ export function drawStairwell(R, g) {
   R.paint((c) => {
     for (let i = 0; i < 4; i++) {
       const k = (t * 0.7 + i * 0.3) % 1;
-      c.fillStyle = `rgba(180,168,146,${0.35 * Math.sin(k * Math.PI)})`;
-      c.fillRect(-200 + i * 170, -640, 3, 640 * k);
+      c.fillStyle = `rgba(180,168,146,${0.3 * Math.sin(k * Math.PI)})`;
+      c.fillRect(-200 + i * 170, -640, 2.4, 640 * k);
     }
   });
 }
 
 export function stairLook(g) {
   const torch = g.torchLight();
-  const lights = [{ uv: [0.05, -0.1], color: [0.95, 0.88, 0.75], intensity: 0.9, radius: 0.8, project: 1.3, rim: 0.8 }];
+  // the day, a long way up, is the only light but his
+  const lights = [{ x: -760, y: -400, color: [1, 0.86, 0.62], intensity: 1.0, radius: 0.42, rim: 0.7 }];
   if (torch) lights.push(torch);
-  return { ambient: [0.05, 0.05, 0.06], lights, groundShadow: 0, bloom: 0.8, grain: 0.07, grade: { sat: 0.8, contrast: 1.05, lift: 0, tint: [1, 1, 1] } };
+  return {
+    ambient: [0.115, 0.108, 0.11],
+    fill: [0.1, 0.095, 0.095],
+    lights,
+    groundShadow: 0,
+    bloom: 0.7,
+    grain: 0.06,
+    grade: { sat: 0.85, contrast: 1.05, lift: 0, tint: [1, 0.98, 0.95] },
+  };
 }
 
 // ----------------------------------------------------------- the flashback --

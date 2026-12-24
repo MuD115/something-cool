@@ -206,7 +206,7 @@ export const ACT4 = {
     g.sound.ambience({ wind: 0.12, air: 0.25, crowd: 0, generator: 0.06, traffic: 0 }, 1.5);
     g.sound.life(0.25);
     // people: a man with water, a woman sweeping, two boys
-    a.jerry = actor(g, 'man', X5.jerrycan - 380, { f: 1 });
+    a.jerry = actor(g, 'man', X5.jerrycan - 40, { f: 1 });
     // the can on his shoulder: the near arm bent back up over it, steadying it
     a.jerry.arms = { armN: 2.15, foreN: 3.55 };
     a.jerry.rig.prop = (c, hand) => jerryCan(c, hand[0] + 4, hand[1] + 24, 0.72);
@@ -382,7 +382,7 @@ export const ACT4 = {
     g.text.objective(OBJ.cross);
     g.stanceLock = 'stand';
     g.gate = anger ? (m) => (m > 0 ? 0.62 : 0.3) : (m) => Math.max(0, m) * 0.42;
-    a.helpers = raed ? [[raed, 70], [abu, -60]] : [[abu, -60]];
+    a.helpers = raed ? [[raed, 118], [abu, -104]] : [[abu, -104]];
     g.lock(false);
     const mid = (NOMANS.edge + NOMANS.body) / 2;
     if (!building) {

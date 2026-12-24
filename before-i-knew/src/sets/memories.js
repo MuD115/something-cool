@@ -1609,7 +1609,7 @@ export function drawProtest(R, g, { t = 0, scatter = 0, dumpster = true, farPeop
   farTown(R, 0.45, '#b49c82', 23, 70, 0);
   R.layer(1);
 
-  T.street(R, P0 - 2000, P0 + 2000, { color: '#756a5c', pave: '#988d7c' });
+  T.street(R, P0 - 2000, P0 + 2900, { color: '#756a5c', pave: '#988d7c' });
   mosque(R, t);
   blossomTree(R, P0 - 1120, t);
   for (let i = 0; i < BUILDINGS.length; i++) buildingFront(R, i, t, sc);

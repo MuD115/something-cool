@@ -27,7 +27,7 @@ const HANDS_UP = { armN: 2.6, foreN: 2.95, armF: 2.5, foreF: 2.9 };
 const SIT = { ...POSES.sitChair, head: 0.1, armN: 0.3, foreN: 1.35, armF: 0.25, foreF: 1.3 };
 const SIT_LEAN = { ...SIT, torso: 0.2, head: 0.2, armN: 0.9, foreN: 1.7 };
 const DOUBLED = { ...POSES.sitChair, torso: 0.75, head: 0.5, armN: 0.3, foreN: 1.9, armF: 0.35, foreF: 1.8 };
-const RIFLE = { ...POSES.stand, armN: 0.7, foreN: 1.55, armF: 0.55, foreF: 1.4 };
+const RIFLE = { ...POSES.stand, armN: 0.12, foreN: 0.85, armF: 0.62, foreF: 1.0 };
 
 const OBJ = {
   crank: ['أدِر مقبض المصباح لترى الأرض', 'Crank the torch to see the ground'],
@@ -184,7 +184,7 @@ export const ACT3R = {
     a.lighterOnTable = true;
     g.s1.place(X1.seat - 90);
     g.s1.f = 1;
-    g.s2.place(X1.maher + 90);
+    g.s2.place(X1.maher + 128);
     g.s2.f = -1;
     g.camOverride = { x: (X1.seat + X1.maher) / 2, y: -150, view: 820 };
     g.state.tools = g.state.tools.filter((id) => id !== 'walkie' && id !== 'lighter');

@@ -59,7 +59,7 @@ export function streetLook(g) {
   const sat = dream < 0.5 ? lerp(0.55, 0.2, dream / 0.5) : lerp(0.2, 1.4, (dream - 0.5) / 0.5);
   return {
     ambient: [0.14, 0.155, 0.225],
-    lights: lights.slice(0, 4),
+    lights,
     groundShadow: 0.95,
     bloom: 0.8 + dream * 0.5,
     exposure: 1.0,

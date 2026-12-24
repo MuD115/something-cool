@@ -95,7 +95,8 @@ export function stairLook(g) {
   }
   return {
     // dark, but never black: the steps and Sami still read outside the beam
-    ambient: [0.12, 0.126, 0.165],
+    ambient: [0.15, 0.158, 0.2],
+    fill: [0.09, 0.1, 0.13],
     lights,
     groundShadow: 0.4,
     bloom: 0.85,
@@ -2279,7 +2280,7 @@ export function roofLook(g, dawn = 0) {
   const amb = mixc([0.082, 0.098, 0.15], [0.21, 0.24, 0.32], Math.pow(dawn, 1.1));
   return {
     ambient: amb,
-    lights: lights.slice(0, 4),
+    lights,
     groundShadow: 0.8,
     bloom: 0.95 - 0.25 * dawn,
     exposure: 1.0 + 0.04 * dawn,

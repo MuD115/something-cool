@@ -152,7 +152,14 @@ export class Text {
   placeFloat(u, v) {
     const el = this.floatEl;
     if (el.hidden) return;
-    el.style.left = `${Math.min(88, Math.max(12, u * 100))}%`;
+    // it hangs over its thing, pulled in from the sides by as much as it needs
+    const W = el.parentElement?.clientWidth || window.innerWidth;
+    const side = (el.offsetWidth / 2 / W) * 100 + 1.5;
+    const at = Math.min(98.5, Math.max(1.5, u * 100));
+    const left = Math.min(100 - side, Math.max(side, at));
+    el.style.left = `${left}%`;
+    // (its pointer still points at the thing)
+    el.style.setProperty('--tip', `${Math.min(92, Math.max(8, 50 + ((at - left) / (2 * side - 3)) * 100))}%`);
     // it hangs above its point: keep the whole bubble on screen, however tall
     const H = el.parentElement?.clientHeight || window.innerHeight;
     const minTop = H ? Math.min(70, ((el.offsetHeight + H * 0.04) / H) * 100) : 22;

@@ -774,7 +774,8 @@ export const ACT3V = {
     p.f = 1;
     a.roofT = 0;
     a.dawn = 0;
-    g.camOverride = { x: rc, y: -280, view: 1700 };
+    // the whole roof, leaning after him so he's never at its edge
+    g.camOverride = () => ({ x: rc + (p.x - rc) * 0.42, y: -280, view: 1700 });
     g.snapCamera();
     g.sound.ambience({ wind: 0.38, air: 0.3, crowd: 0, generator: 0.04, traffic: 0 }, 1.5);
     g.sound.life(0);

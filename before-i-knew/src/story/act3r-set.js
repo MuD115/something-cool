@@ -269,7 +269,7 @@ export function nightLook(g) {
   const a = g.a;
   const lights = [
     // the moon: cool, low in the east
-    { uv: a.part === 2 ? [-0.3, -0.4] : [0.12, 0.26], color: [0.62, 0.7, 0.95], intensity: a.inside ? 0.12 : 0.55, radius: 0, rim: 0.9 },
+    { uv: a.part === 2 ? [-0.3, -0.4] : [0.12, 0.26], color: [0.62, 0.7, 0.95], intensity: a.inside ? 0.2 : 0.62, radius: 0, rim: 0.9 },
   ];
   const torch = g.torchLight();
   if (torch) lights.push(torch);
@@ -285,13 +285,15 @@ export function nightLook(g) {
   if (a.shotAt && g.time - a.shotAt < 0.12) lights.push({ x: a.shotX, y: a.shotY, color: [1, 0.9, 0.7], intensity: 1.2, radius: 0.06, rim: 0.4 });
   return {
     // inside, dark but never black: enough to read Sami and the floor outside the beam
-    ambient: a.inside ? [0.135, 0.142, 0.19] : [0.11, 0.125, 0.19],
-    lights: lights.slice(0, 8),
+    ambient: a.inside ? [0.2, 0.208, 0.27] : [0.16, 0.18, 0.26],
+    // (and Sami himself, with the torch in his own hand, never a black shape)
+    fill: a.part === 2 ? [0.17, 0.18, 0.23] : [0.09, 0.1, 0.13],
+    lights,
     groundShadow: 0.55,
     bloom: 0.7,
     exposure: 0.98,
-    grain: 0.07,
-    grade: { sat: 0.62, contrast: 1.1, lift: 0.01, tint: [0.92, 0.97, 1.08], shadows: [0.9, 0.97, 1.12], highs: [1.06, 1.0, 0.92] },
+    grain: 0.05,
+    grade: { sat: 0.72, contrast: 1.06, lift: 0.012, tint: [0.92, 0.97, 1.08], shadows: [0.9, 0.97, 1.12], highs: [1.06, 1.0, 0.92] },
     // cold mist lying in the street, thicker in the open
     fog: a.inside ? { density: 0.08, height: 90, color: [0.2, 0.24, 0.34] } : { density: 0.22, height: 110, color: [0.3, 0.36, 0.5] },
     fade: Math.max(a.endFade || 0, a.blackout || 0),
@@ -318,9 +320,10 @@ export function drawApproach(R, g) {
   T.block(R, { x: 2200, w: 600, floors: 3, fh: 140, color: '#30323a', seed: 303, torn: 0.5 }, t);
 
   // the open ground: broken tarmac, glass, a crater's edge
+  T.street(R, -1000, 3200, { color: '#3b3a3d', pave: '#4a494b' });
   R.paint((c) => {
     c.fillStyle = '#2d2c2e';
-    c.fillRect(-1000, -6, 4000, 30);
+    c.fillRect(-1000, -6, 4000, 14);
     const r = rng(11);
     for (let i = 0; i < 140; i++) {
       const x = X1.open + r() * (X1.bags[0] - X1.open);
@@ -800,7 +803,8 @@ export function drawBuilding(R, g) {
   // outside: the alley, the fallen arch, the street, the blanket
   R.paint((c) => {
     c.fillStyle = '#2b2a2c';
-    c.fillRect(X2.b1, -6, 1600, 30);
+    c.fillRect(X2.b1, -6, 1600, 300);
+    c.fillRect(-1500, 0, 2700, 300);
     // the moonlit street, pale, beyond the buildings' shadow
     c.fillStyle = '#6a6e7c';
     c.fillRect(X2.shade, -6, 1400, 8);
@@ -808,9 +812,15 @@ export function drawBuilding(R, g) {
     c.fillRect(X2.b1, -6, X2.shade - X2.b1, 10);
   });
   R.glow((c) => {
-    c.fillStyle = 'rgba(160,175,220,0.22)';
-    c.fillRect(X2.shade, -34, 1400, 36);
+    const m = c.createLinearGradient(0, -70, 0, 4);
+    m.addColorStop(0, 'rgba(150,165,215,0)');
+    m.addColorStop(1, 'rgba(150,165,215,0.2)');
+    c.fillStyle = m;
+    c.fillRect(X2.shade, -70, 1400, 74);
   });
+  // the stumps of the fallen arch, either side of the gap
+  T.rubble(R, X2.arch[0] - 96, 80, 84, { seed: 8, color: '#4e4a43' });
+  T.rubble(R, X2.arch[1] + 14, 70, 66, { seed: 9, color: '#4e4a43' });
   if (a.body) bodyBlanket(R, a.body, !a.inside);
   else blanketShape(R, a.blanketX ?? X2.blanket, 0, 1, !a.inside);
 
@@ -819,14 +829,25 @@ export function drawBuilding(R, g) {
     if (!w.visible || !near(w.x - 100, w.x + 100)) continue;
     R.cast((c) => w.draw(c));
   }
-  // the arch, in front of him as he crawls under it
+  // the lintel of the arch, down across the way out: he crawls under it
   R.cast((c) => {
-    c.fillStyle = '#4e4a43';
+    const [xa, xb] = X2.arch;
+    extrudePoly(c, [[xa - 46, -96], [xb + 40, -78], [xb + 44, -58], [xa - 44, -64]], 16, { top: '#6d685e', side: '#35322d' });
+    c.fillStyle = '#565148';
     c.beginPath();
-    c.moveTo(X2.arch[0] - 20, -150);
-    c.quadraticCurveTo((X2.arch[0] + X2.arch[1]) / 2, -40, X2.arch[1] + 20, -60);
-    c.lineTo(X2.arch[1] + 20, -150);
+    c.moveTo(xa - 46, -96);
+    c.lineTo(xb + 40, -78);
+    c.lineTo(xb + 44, -58);
+    c.lineTo(xa - 44, -64);
     c.fill();
+    c.strokeStyle = '#3b2f28';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    for (let i = 0; i < 4; i++) {
+      c.moveTo(xb + 41, -74 + i * 4);
+      c.lineTo(xb + 58 + i * 4, -80 + i * 9);
+    }
+    c.stroke();
   });
   // the front edges of the floors, over everything inside
   R.cast((c) => {

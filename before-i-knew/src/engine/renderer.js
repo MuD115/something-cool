@@ -20,7 +20,7 @@
 import { Camera } from './camera.js';
 import { texturePath, heightPath } from './materials.js';
 
-const MAX_LIGHTS = 4;
+const MAX_LIGHTS = 6;
 
 const VERT = `#version 300 es
 in vec2 aPos;
@@ -47,6 +47,7 @@ uniform vec3 uShadowTint;
 uniform vec3 uHighTint;
 uniform vec2 uRes;
 uniform vec3 uAmbient;
+uniform vec3 uFill; // a little light on people alone, so the dark never swallows them
 uniform int uCount;
 uniform vec2 uLP[${MAX_LIGHTS}];
 uniform vec3 uLC[${MAX_LIGHTS}];
@@ -137,7 +138,7 @@ void main() {
   float contact = textureLod(uOcc, uv + vec2(0.0, px.y * 6.0), 4.0).a;
   float aoK = 1.0 - contact * (1.0 - occ) * uRelief.z;
 
-  vec3 light = (uAmbient * cavity * aoK) + uFlash;
+  vec3 light = (uAmbient * cavity * aoK) + uFlash + uFill * occ;
   vec3 rim = vec3(0.0);
 
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
@@ -338,8 +339,13 @@ export class Renderer {
   }
 
   // Opaque, lit, casts no shadow. Covers anything glowing behind it.
+  // (each call's own changes to the context end with it: a mode left set, to
+  // cut a hole, say, would otherwise rub out whatever's drawn next)
   paint(fn) {
-    fn(this.layers.alb.x);
+    const a = this.layers.alb.x;
+    a.save();
+    fn(a);
+    a.restore();
     const e = this.layers.emit.x;
     e.save();
     e.globalCompositeOperation = 'destination-out';
@@ -350,7 +356,10 @@ export class Renderer {
   // Opaque, lit and shadow-casting.
   cast(fn) {
     this.paint(fn);
-    fn(this.layers.occ.x);
+    const o = this.layers.occ.x;
+    o.save();
+    fn(o);
+    o.restore();
   }
 
   // Opaque and lit, and hides any occluder beneath it (water over legs).
@@ -386,7 +395,10 @@ export class Renderer {
   // baked façade's relief).
   height(fn) {
     if (!this.fx.relief) return;
-    fn(this.layers.hgt.x);
+    const h = this.layers.hgt.x;
+    h.save();
+    fn(h);
+    h.restore();
   }
 
   // Additive light on top: flames, windows, glints, lightning.
@@ -408,6 +420,24 @@ export class Renderer {
     s.translate(-ax, -ay);
     fn(s);
     s.restore();
+  }
+
+  // The shader takes a few lights; a scene may have more. The first is the key
+  // and always stays; of the rest, those doing the most for what's in frame.
+  pickLights(all) {
+    const max = this.fx.lights || MAX_LIGHTS;
+    if (all.length <= max) return all;
+    const { W, H } = this;
+    const reach = (l) => {
+      if (!l.radius) return (l.intensity ?? 1) * 9; // (the sky's own light reaches everywhere)
+      const [x, y] = l.uv || this.cam.toUv(l.x, l.y, W, H, l.depth ?? 1);
+      const dx = (x - Math.min(1, Math.max(0, x))) * (W / H);
+      const dy = y - Math.min(1, Math.max(0, y));
+      return ((l.intensity ?? 1) * l.radius) / (1 + (dx * dx + dy * dy) / (l.radius * l.radius));
+    };
+    const rest = all.slice(1).map((l) => [reach(l), l]);
+    rest.sort((a, b) => b[0] - a[0]);
+    return [all[0], ...rest.slice(0, max - 1).map((r) => r[1])];
   }
 
   // ---- frame ---------------------------------------------------------------
@@ -437,7 +467,7 @@ export class Renderer {
     }
 
     const u = this.u;
-    const lights = (look.lights || []).slice(0, MAX_LIGHTS);
+    const lights = this.pickLights(look.lights || []);
     const lp = new Float32Array(MAX_LIGHTS * 2);
     const lc = new Float32Array(MAX_LIGHTS * 3);
     const lk = new Float32Array(MAX_LIGHTS * 4);
@@ -472,6 +502,7 @@ export class Renderer {
     gl.uniform1i(u.uCount, lights.length);
     gl.uniform2f(u.uRes, W, H);
     gl.uniform3fv(u.uAmbient, look.ambient || [0.2, 0.2, 0.25]);
+    gl.uniform3fv(u.uFill, look.fill || [0, 0, 0]);
     gl.uniform3fv(u.uFlash, look.flash || [0, 0, 0]);
     const god = look.god;
     if (god) {

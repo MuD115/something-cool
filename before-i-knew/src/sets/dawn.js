@@ -75,7 +75,7 @@ export function dawnLook(g, k = 0) {
   if (lights.length < 4) lights.push({ uv: [-0.4, 0.62], color: [1, 0.66, 0.4], intensity: 0.1 * (1 - smooth(0, 0.7, k)), radius: 0, rim: 0.3 });
   return {
     ambient: mixc([0.26, 0.28, 0.37], [0.26, 0.245, 0.31], lit),
-    lights: lights.slice(0, 4),
+    lights,
     groundShadow: lerp(0.4, 1.0, lit),
     god: k > 0.55 ? { uv: SUN_UV, strength: 0.32 * smooth(0.55, 1, k) } : null,
     bloom: lerp(0.55, 0.95, lit),
@@ -963,7 +963,7 @@ function junction(R, g, k, t) {
     c.font = 'bold 24px "Noto Naskh Arabic","Noto Sans Arabic","Aref Ruqaa",serif';
     c.textAlign = 'center';
     c.direction = 'rtl';
-    c.fillText('شارع الزيتون', px + 60, -298);
+    c.fillText('شارع الزيتون', px + 60, -298, 92);
     c.direction = 'ltr';
     c.font = '8px sans-serif';
     c.fillStyle = 'rgba(233,228,212,0.8)';

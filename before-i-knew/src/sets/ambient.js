@@ -192,8 +192,8 @@ export function perch(R, x, y, t, seed = 0, { s = 1.6, color = '#4a4640' } = {})
 // dark spot on `ground`. Period about 2.2 s.
 export function drip(R, x, y, ground, t, seed = 0) {
   if (lite) return;
-  const per = 2.2 + (seed % 3) * 0.3;
-  const u = ((t + seed * 1.7) % per) / per;
+  const per = 2.2 + (Math.abs(seed) % 3) * 0.3;
+  const u = ((((t + seed * 1.7) % per) + per) % per) / per; // (whatever the seed's sign)
   R.cast((c) => {
     c.fillStyle = 'rgba(110,130,150,0.8)';
     if (u < 0.55) {

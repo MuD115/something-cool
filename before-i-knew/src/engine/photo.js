@@ -23,6 +23,7 @@ export class Photo {
   open() {
     const g = this.game;
     this.active = true;
+    g.holdFooting = true;
     this.filter = 0;
     this.home = { ...g.cam };
     this.cam = { ...g.cam };
@@ -36,6 +37,7 @@ export class Photo {
   close() {
     if (!this.active) return;
     this.active = false;
+    this.game.holdFooting = false;
     this.stage.classList.remove('photo');
     this.canvas.style.filter = '';
     Object.assign(this.game.cam, this.home);

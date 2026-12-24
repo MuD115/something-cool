@@ -3402,7 +3402,7 @@ export function drawUmAhmad(R, g, { t = g.time, light = 0, shirt = 0 } = {}) {
     c.font = `20px ${RUQAA}`;
     c.textAlign = 'center';
     c.direction = 'rtl';
-    c.fillText('ما شاء الله', vx + 37, vy + 27);
+    c.fillText('ما شاء الله', vx + 37, vy + 27, 58);
   });
 
   // ---- the table, the machine and the fabric ----------------------------------

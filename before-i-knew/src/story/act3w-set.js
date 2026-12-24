@@ -100,7 +100,7 @@ export function walkLook(g) {
   lights.push({ uv: [1.35, 0.55], color: [1, 0.62, 0.34], intensity: 0.09, radius: 0, rim: 0.35 });
   return {
     ambient: [0.135, 0.15, 0.22].map((v) => v * (1 - 0.22 * veil) * lerp(0.9, 1, m.glow)),
-    lights: lights.slice(0, 4),
+    lights,
     groundShadow: 0.95,
     bloom: 0.8,
     exposure: 1.0,

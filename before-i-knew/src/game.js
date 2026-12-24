@@ -353,6 +353,18 @@ export class Game {
     const t = this.cameraTarget();
     Object.assign(this.cam, t);
     this.camV = { x: 0, y: 0, view: 0 };
+    this.floorY = this.player.y;
+  }
+
+  // Every shot keeps a strip of ground under the feet, where the subtitles go,
+  // so they're not set across the people speaking. How far to lower the frame
+  // for that, for the camera as it is now.
+  footing() {
+    const { y, view } = this.cam;
+    const f = this.R.cam.frame(this.R.W, this.R.H, 1);
+    const half = this.R.H / (2 * f.s);
+    const want = (this.floorY ?? 0) + half * 0.42;
+    return clamp(want - (y + half), 0, view * 0.082);
   }
 
   cameraTarget() {
@@ -583,6 +595,7 @@ export class Game {
         this.cam[key] += this.camV[key] * h;
       }
     }
+    this.floorY = lerp(this.floorY ?? p.y, p.y, 1 - Math.exp(-dt * 3));
     this.shake = Math.max(0, this.shake - dt * 1.4);
     // the floating caption follows its thing
     if (!this.text.floatEl.hidden) {
@@ -709,6 +722,9 @@ export class Game {
     const R = this.R;
     R.cam.time = time;
     R.cam.set({ x: this.cam.x, y: this.cam.y, view: this.cam.view, shake: this.shake });
+    // (photo mode frames for itself, from where the shot was)
+    if (!this.holdFooting) this.lift = this.footing();
+    R.cam.y += this.lift;
     const look = this.act.look(this);
     const fade = Math.max(look.fade || 0, this.fade || 0);
     // the HUD steps out of full blackouts (title cards over black)

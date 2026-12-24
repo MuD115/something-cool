@@ -84,7 +84,7 @@
     top: 30%;
     transform: translate(-50%, -100%);
     width: max-content;
-    max-width: min(40ch, 46%);
+    max-width: min(44ch, 46%);
     display: grid;
     gap: 0.25em;
     padding: 0.55em 0.9em 0.6em;
@@ -96,7 +96,7 @@
     text-align: center;
     animation: floatIn 0.35s ease both;
   }
-  #float::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); background: rgba(24, 20, 16, 0.72); border-right: 1px solid rgba(255, 238, 205, 0.28); border-bottom: 1px solid rgba(255, 238, 205, 0.28); }
+  #float::after { content: ''; position: absolute; left: var(--tip, 50%); bottom: -6px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); background: rgba(24, 20, 16, 0.72); border-right: 1px solid rgba(255, 238, 205, 0.28); border-bottom: 1px solid rgba(255, 238, 205, 0.28); }
   #float p { margin: 0; text-wrap: balance; }
   #float p.ar { font: 400 max(13px, calc(var(--t) * 1.12)) / 1.6 var(--arabic); color: #f6efe2; }
   #float p.en { font: italic 400 max(12px, calc(var(--t) * 0.9)) / 1.4 var(--serif); color: #e6dccb; }
@@ -111,13 +111,26 @@
   #sub {
     position: absolute;
     left: 50%;
-    bottom: 5%;
+    bottom: 2.2%;
     transform: translateX(-50%);
     width: min(94%, 96ch);
     display: grid;
     justify-items: center;
     pointer-events: none;
     z-index: 6;
+  }
+  /* the foot of the frame darkens a little under a line, whatever is there */
+  #sub::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 50%;
+    bottom: calc(var(--u) * -1.2);
+    width: calc(var(--u) * 100);
+    height: calc(100% + var(--u) * 4.5);
+    transform: translateX(-50%);
+    background: linear-gradient(to top, rgba(8, 7, 6, 0.72), rgba(8, 7, 6, 0.5) 45%, rgba(8, 7, 6, 0));
+    pointer-events: none;
   }
   .sub-box {
     display: grid;

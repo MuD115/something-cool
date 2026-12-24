@@ -141,7 +141,7 @@ function invitation(c, x, y) {
 
 // a mattress propped against a window, against the sniper
 function mattress(c, x, y) {
-  c.fillStyle = '#8c7a68';
+  c.fillStyle = '#75685a';
   c.beginPath();
   c.moveTo(x - 50, y);
   c.lineTo(x - 38, y - 190);

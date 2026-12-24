@@ -124,7 +124,7 @@ export const ACT1 = {
     kh.brain = (dt) => {
       const p = g.player;
       if (g.a.khaledMode === 'follow') {
-        const target = Math.max(kh.x, p.x + 70);
+        const target = Math.max(kh.x, p.x + 88);
         if (g.a.holdAhmad && kh.x >= g.a.holdAhmad) kh.update(dt, { stance: kh.stance });
         else if (target - kh.x > 8) kh.goTo(Math.min(target, g.a.holdAhmad ?? Infinity), dt, { speedScale: 0.55 });
         else kh.update(dt, {});
@@ -157,8 +157,8 @@ export const ACT1 = {
     // The player can't outwalk him.
     g.gate = (move) => {
       if (g.a.khaledMode !== 'follow' || move <= 0) return move;
-      if (g.player.x > kh.x - 42) return 0; // a step behind, never walking inside him
-      return g.player.x > kh.x - 100 ? move * 0.55 : move; // fall into step with him
+      if (g.player.x > kh.x - 66) return 0; // a step behind, never walking inside him
+      return g.player.x > kh.x - 124 ? move * 0.55 : move; // fall into step with him
     };
 
     g.runner.run(this.walk(g));
@@ -797,6 +797,9 @@ export const ACT1 = {
         k.override = null;
         k.brain = (dt) => k.goTo(Math.min(g.player.x + off, X.stairs), dt, { run: true });
       }
+      // (not back the way the shells are walking in)
+      const back = g.gate;
+      g.gate = (m) => (m < 0 && p.x < X.layla - 160 ? 0 : back ? back(m) : m);
       g.runner.run(
         (function* () {
           yield 1.2;
@@ -812,6 +815,7 @@ export const ACT1 = {
       );
       g.text.objective(['إلى الدرج', 'To the stairs']);
       yield () => g.player.x >= X.stairs - 20;
+      g.gate = back;
       g.text.objective(null);
       g.lock();
       g.a.stopBarrage = true;
@@ -879,7 +883,7 @@ export const ACT1 = {
     g.fade = 1;
     yield 0.4;
     g.scene = 'stairwell';
-    g.camOverride = { x: -60, y: -300, view: 1400 };
+    g.camOverride = { x: -90, y: -178, view: 1060 };
     g.snapCamera();
     const saved = { x: p.x, f: p.f };
     const bounds = g.level.bounds;

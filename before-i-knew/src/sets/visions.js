@@ -309,7 +309,7 @@ function board(smeared) {
     c.stroke();
     // one word to a column, right to left: past, present, future
     c.font = `20px ${NASKH}`;
-    for (const [w, gx] of [['ماضي', 0.83], ['حاضر', 0.545], ['مستقبل', 0.27]]) c.fillText(w, BW * gx, 86);
+    for (const [w, gx] of [['ماضي', 0.83], ['حاضر', 0.545], ['مستقبل', 0.27]]) c.fillText(w, BW * gx, 86, BW * 0.24);
     // little arrows beneath each column
     c.lineWidth = 1.2;
     for (const gx of [0.27, 0.545, 0.83]) {
@@ -979,7 +979,7 @@ export function visionClassroomLook(g, empty = 0) {
   const warm = 1 - empty;
   return dreamy(g, {
     ambient: mixc([0.2, 0.14, 0.1], [0.045, 0.055, 0.085], empty),
-    lights: lights.slice(0, 4),
+    lights,
     groundShadow: 0.8,
     bloom: lerp(1.0, 0.7, empty),
     exposure: lerp(1.05, 1.0, empty),
