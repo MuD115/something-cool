@@ -1373,21 +1373,21 @@ export function campusLook(g, d = 0) {
   const dim = smooth(0.1, 0.95, d);
   const sunCol = mixc([1.0, 0.9, 0.7], [1.0, 0.55, 0.22], smooth(0, 0.8, d));
   const lights = [
-    { uv: [-0.5, lerp(-0.75, -0.2, d)], color: sunCol, intensity: lerp(1.5, 0.35, dim), radius: 0, project: 1.0, soft: 0.003, rim: lerp(1.0, 0.5, d) },
+    { uv: [-0.5, lerp(-0.75, -0.2, d)], color: sunCol, intensity: lerp(1.12, 0.35, dim), radius: 0, project: 1.0, soft: 0.003, rim: lerp(1.0, 0.5, d) },
     { uv: [1.3, 0.35], color: [1.0, 0.7, 0.4], intensity: lerp(0.25, 0.1, d), radius: 0, rim: 0.3 },
   ];
   return {
-    ambient: mixc(mixc([0.42, 0.4, 0.4], [0.3, 0.22, 0.17], smooth(0, 0.6, d)), [0.05, 0.03, 0.02], smooth(0.5, 1, d)),
+    ambient: mixc(mixc([0.33, 0.335, 0.36], [0.3, 0.22, 0.17], smooth(0, 0.6, d)), [0.05, 0.03, 0.02], smooth(0.5, 1, d)),
     lights,
-    god: { uv: [-0.5, lerp(-0.75, -0.2, d)], strength: lerp(0.3, 0.5, d) },
+    god: { uv: [-0.5, lerp(-0.75, -0.2, d)], strength: lerp(0.1, 0.5, d) },
     groundShadow: 0.6,
-    bloom: lerp(1.1, 1.0, d),
-    exposure: lerp(1.0, 0.82, dim),
+    bloom: lerp(0.7, 1.0, d),
+    exposure: lerp(0.92, 0.82, dim),
     grain: lerp(0.06, 0.1, d),
     // a memory: saturated in the sun, then the colour goes out of it
     grade: {
-      sat: lerp(1.1, 0.12, smooth(0.15, 0.95, d)),
-      contrast: lerp(1.06, 1.2, d),
+      sat: lerp(1.12, 0.12, smooth(0.15, 0.95, d)),
+      contrast: lerp(1.12, 1.2, d),
       lift: 0.005 * (1 - d),
       tint: mixc([1.03, 1.0, 0.94], [1.12, 0.92, 0.72], d),
       shadows: mixc([0.96, 0.96, 1.06], [1.0, 0.8, 0.7], d),
@@ -2247,31 +2247,82 @@ function facultyBehind(R, wp, cam, t = 0) {
     wp((c) => {
       const bx = (CC - 1330) * d + 20;
       const bw = 560;
-      c.fillStyle = '#dccfae';
+      // pale Damascus limestone in courses, a darker band every third
+      c.fillStyle = '#cfc2a6';
       c.fillRect(bx, -330, bw, 330);
-      c.fillStyle = '#cdbe98';
-      c.fillRect(bx - 6, -338, bw + 12, 12);
+      const rs = rng(31);
+      for (let y = -330, n = 0; y < 0; y += 22, n++) {
+        if (n % 3 === 2) {
+          c.fillStyle = 'rgba(150,120,92,0.26)';
+          c.fillRect(bx, y, bw, 22);
+        }
+        c.fillStyle = 'rgba(80,62,44,0.2)';
+        c.fillRect(bx, y, bw, 1.2);
+        for (let x = bx + (n % 2) * 21; x < bx + bw; x += 42) {
+          c.fillStyle = 'rgba(80,62,44,0.16)';
+          c.fillRect(x, y, 1.1, 22);
+          if (rs() < 0.16) {
+            c.fillStyle = rs() < 0.5 ? 'rgba(255,250,232,0.2)' : 'rgba(110,84,58,0.14)';
+            c.fillRect(x + 1, y + 1, 40, 20);
+          }
+        }
+      }
+      const fs = c.createLinearGradient(bx, 0, bx + bw, 0);
+      fs.addColorStop(0, 'rgba(90,70,60,0)');
+      fs.addColorStop(1, 'rgba(60,52,70,0.26)');
+      c.fillStyle = fs;
+      c.fillRect(bx, -330, bw, 330);
+      // the cornice, and its shadow; the string course between the floors
+      c.fillStyle = '#e2d8bf';
+      c.fillRect(bx - 8, -342, bw + 16, 14);
+      c.fillStyle = 'rgba(60,44,34,0.35)';
+      c.fillRect(bx, -328, bw, 9);
+      c.fillStyle = '#ded3b8';
+      c.fillRect(bx, -146, bw, 6);
+      c.fillStyle = 'rgba(60,44,34,0.28)';
+      c.fillRect(bx, -140, bw, 5);
       // an arcade of pointed arches along the ground floor
       for (let i = 0; i < 7; i++) {
         const ax = bx + 30 + i * 76;
-        c.fillStyle = '#4a4034';
-        c.beginPath();
-        c.moveTo(ax, 0);
-        c.lineTo(ax, -92);
-        c.quadraticCurveTo(ax + 20, -128, ax + 40, -92);
-        c.lineTo(ax + 40, 0);
-        c.fill();
-        c.fillStyle = '#cbbd98';
-        c.fillRect(ax + 40, -92, 36, 92);
+        const arch = (o) => {
+          c.beginPath();
+          c.moveTo(ax - o, 0);
+          c.lineTo(ax - o, -92);
+          c.quadraticCurveTo(ax + 2 - o, -116 - o, ax + 20, -128 - o);
+          c.quadraticCurveTo(ax + 38 + o, -116 - o, ax + 40 + o, -92);
+          c.lineTo(ax + 40 + o, 0);
+          c.fill();
+        };
+        c.fillStyle = '#e6dcc4'; // the surround, in alternate stones
+        arch(6);
+        c.fillStyle = 'rgba(120,84,60,0.4)';
+        for (let k = 0; k < 5; k++) c.fillRect(ax - 6, -88 + k * 18, 6, 9), c.fillRect(ax + 40, -88 + k * 18, 6, 9);
+        const ag = c.createLinearGradient(ax, 0, ax + 40, 0);
+        ag.addColorStop(0, '#2e2823');
+        ag.addColorStop(1, '#5b4c3e');
+        c.fillStyle = ag;
+        arch(0);
       }
       for (let f = 0; f < 2; f++) for (let i = 0; i < 9; i++) {
-        c.fillStyle = '#3a2f26';
-        c.fillRect(bx + 24 + i * 60, -270 + f * 100, 26, 56);
-        c.fillStyle = 'rgba(190,215,235,0.5)';
-        c.fillRect(bx + 26 + i * 60, -268 + f * 100, 22, 52);
+        const wx = bx + 24 + i * 60;
+        const wy = -304 + f * 84;
+        c.fillStyle = '#e8dfc8';
+        c.fillRect(wx - 5, wy - 6, 36, 68);
+        c.fillStyle = 'rgba(60,44,34,0.35)';
+        c.fillRect(wx - 5, wy + 62, 36, 4);
+        const wg = c.createLinearGradient(0, wy, 0, wy + 56);
+        wg.addColorStop(0, '#6f97b8');
+        wg.addColorStop(1, '#33485c');
+        c.fillStyle = wg;
+        c.fillRect(wx, wy, 26, 56);
+        c.fillStyle = 'rgba(30,24,20,0.45)';
+        c.fillRect(wx, wy, 26, 5);
+        c.fillStyle = '#efe6d2';
+        c.fillRect(wx + 12, wy, 2, 56);
+        c.fillRect(wx, wy + 20, 26, 2);
       }
       // palms
-      for (const px of [bx + 590, bx + 650]) {
+      for (const px of [bx - 78, bx - 176, bx + 590]) {
         c.strokeStyle = '#6a5a3e';
         c.lineWidth = 7;
         c.beginPath();
@@ -2337,7 +2388,11 @@ function vehicle(c, x, yb, dir, v, tt) {
     c.font = `8px ${NASKH}`;
     c.textAlign = 'center';
     c.direction = 'rtl';
-    c.fillText('باب توما — المزة', L - 102, -108);
+    c.save();
+    c.translate(L - 102, 0);
+    c.scale(dir, 1); // (read the right way round, whichever way it's going)
+    c.fillText('باب توما — المزة', 0, -108);
+    c.restore();
     for (const wx of [-L + 52, L - 56]) wheel(c, wx, -22, 22, tt);
   } else {
     const body = [[-96, -18], [-98, -42], [-86, -52], [-56, -56], [-38, -88], [-12, -96], [24, -96], [48, -82], [60, -56], [90, -50], [98, -36], [96, -20]];
@@ -2466,12 +2521,36 @@ export function drawCampus(R, g, { t = g.time, dissolve = 0 } = {}) {
   const tt = trafficTime(t, d);
 
   // ---- sky and the far city ------------------------------------------------
-  const day = ['#86b4e2', '#cfe0e6', '#f7e6bf'];
+  const day = ['#5f9bd8', '#a9cfe6', '#f0dcb0'];
   const dusk = ['#1a0f08', '#2a1608', '#4a2810'];
-  T.sky(R, day.map((c0, i) => [[0, 0.5, 0.8][i], mh(c0, dusk[i], smooth(0.2, 0.95, d))]), { sun: [0.16, lerp(0.22, 0.5, d)], warmth: d, clouds: 0.5 * (1 - smooth(0.2, 0.7, d)) });
+  T.sky(R, day.map((c0, i) => [[0, 0.5, 0.8][i], mh(c0, dusk[i], smooth(0.2, 0.95, d))]), { sun: [-0.12, lerp(0.05, 0.5, d)], warmth: d, clouds: 0.5 * (1 - smooth(0.2, 0.7, d)) });
   if (d < 0.9) {
-    horizon(R, { haze: rgbOf(mh('#f7e6bf', '#4a2810', smooth(0.2, 0.95, d))), shade: mixc([150, 150, 150], [26, 14, 8], smooth(0.1, 0.9, d)), cloud: mixc([255, 252, 244], [60, 34, 16], d), span: 4000, seed: 12, t, lite: g.settings?.get?.('quality') === 'low' });
-    T.skyline(R, { depth: 0.3, y: 40, color: mh('#c9bfa6', '#1e1008', smooth(0.1, 0.9, d)), seed: 14, haze: [mh('#f1e3c2', '#4a2810', d), 0.22], x0: CC * 0.3 - 1800, x1: CC * 0.3 + 1800, minarets: [CC * 0.3 - 500, CC * 0.3 + 380] });
+    horizon(R, { haze: rgbOf(mh('#dfe3d6', '#4a2810', smooth(0.2, 0.95, d))), shade: mixc([150, 150, 150], [26, 14, 8], smooth(0.1, 0.9, d)), cloud: mixc([255, 252, 244], [60, 34, 16], d), span: 4000, seed: 12, t, lite: g.settings?.get?.('quality') === 'low' });
+    // Qasioun, the mountain at the end of every Damascus street, houses up its skirts
+    R.layer(0.12);
+    R.paint((c) => {
+      const mx = CC * 0.12 - 140;
+      const base = 60;
+      c.fillStyle = mh('#b7b3a6', '#2a180c', smooth(0.1, 0.9, d));
+      c.beginPath();
+      c.moveTo(mx - 1100, base);
+      for (let i = 0; i <= 60; i++) {
+        const u = i / 60;
+        c.lineTo(mx - 1100 + u * 2200, base - 40 - 190 * Math.exp(-(((u - 0.4) * 3.1) ** 2)) - 90 * Math.exp(-(((u - 0.68) * 4.4) ** 2)) - Math.sin(u * 41) * 4 - Math.sin(u * 97) * 2);
+      }
+      c.lineTo(mx + 1100, base);
+      c.fill();
+      const rq = rng(88);
+      for (let i = 0; i < 260; i++) {
+        const u = 0.15 + rq() * 0.7;
+        const top = base - 40 - 190 * Math.exp(-(((u - 0.4) * 3.1) ** 2)) - 90 * Math.exp(-(((u - 0.68) * 4.4) ** 2));
+        const y = base - (base - top) * rq() * 0.55;
+        c.fillStyle = mh(rq() < 0.5 ? '#cfc9b8' : '#a49f92', '#241408', smooth(0.1, 0.9, d));
+        c.fillRect(mx - 1100 + u * 2200, y, 5 + rq() * 7, 4 + rq() * 6);
+      }
+    });
+    R.layer(1);
+    T.skyline(R, { depth: 0.3, y: 40, color: mh('#a7adb2', '#1e1008', smooth(0.1, 0.9, d)), seed: 14, haze: [mh('#d9dccf', '#4a2810', d), 0.3], x0: CC * 0.3 - 1800, x1: CC * 0.3 + 1800, minarets: [CC * 0.3 - 500, CC * 0.3 + 380] });
   }
 
   // ---- the ground: pavement, a striped kerb, the road ----------------------------

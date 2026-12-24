@@ -883,7 +883,7 @@ export function cemeteryLook(g, k = 0) {
 }
 
 // a heart-lobed vine leaf, pointing down, at (x, y), size s
-function leaf(c, x, y, s, rot) {
+export function leaf(c, x, y, s, rot) {
   c.save();
   c.translate(x, y);
   c.rotate(rot);
@@ -899,7 +899,7 @@ function leaf(c, x, y, s, rot) {
 }
 
 // A cluster of small, hard, green grapes hanging at (x, y) top.
-function grapes(c, x, y, s = 1, seed = 1) {
+export function grapes(c, x, y, s = 1, seed = 1, [ca, cb, cs, cl] = ['#8da944', '#9bb552', 'rgba(60,84,24,0.45)', 'rgba(235,245,190,0.7)']) {
   const r = rng(seed);
   // the stem
   c.strokeStyle = '#5c6a32';
@@ -921,15 +921,15 @@ function grapes(c, x, y, s = 1, seed = 1) {
   }
   berries.sort((a, b) => a[1] - b[1]);
   for (const [bx, by, br, v] of berries) {
-    c.fillStyle = v < 0.5 ? '#8da944' : '#9bb552';
+    c.fillStyle = v < 0.5 ? ca : cb;
     c.beginPath();
     c.arc(bx, by, br, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = 'rgba(60,84,24,0.45)';
+    c.fillStyle = cs;
     c.beginPath();
     c.arc(bx + br * 0.25, by + br * 0.35, br * 0.75, 0.2, Math.PI * 1.1);
     c.fill();
-    c.fillStyle = 'rgba(235,245,190,0.7)';
+    c.fillStyle = cl;
     c.beginPath();
     c.arc(bx - br * 0.35, by - br * 0.4, br * 0.28, 0, Math.PI * 2);
     c.fill();
@@ -1816,13 +1816,15 @@ export function tunnelLook(g, light = LAST_LIGHT) {
   // the grey window up in the room
   if (px < STEPS.x1 + 300) lights.push({ x: TUNNEL.steps - 320, y: floorAt(TUNNEL.steps - 320) - 240, color: [0.6, 0.68, 0.84], intensity: 0.28 * light, radius: 0.25, rim: 0.3 });
   return {
-    ambient: [0.05, 0.052, 0.07].map((v) => v * (0.5 + 0.5 * Math.max(light, 0.2))),
+    // (dark enough to need the torch, never so dark that he's lost in it)
+    ambient: [0.135, 0.125, 0.13].map((v) => v * (0.6 + 0.4 * Math.max(light, 0.2))),
+    fill: [0.1, 0.095, 0.1],
     lights,
     groundShadow: 0.7,
     bloom: 0.85,
     exposure: 1.0,
     grain: 0.08,
-    grade: { sat: 0.7, contrast: 1.12, lift: 0.004, tint: [0.97, 0.98, 1.02], shadows: [0.92, 0.96, 1.1], highs: [1.06, 1.0, 0.9] },
+    grade: { sat: 0.8, contrast: 1.06, lift: 0.01, tint: [0.97, 0.98, 1.02], shadows: [0.92, 0.96, 1.1], highs: [1.06, 1.0, 0.9] },
     // damp air hangs in the tunnel
     fog: { density: 0.1, height: 120, color: [0.1, 0.1, 0.12] },
     fade: g.a?.endFade || 0,

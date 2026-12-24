@@ -430,6 +430,7 @@ export class Person {
     const shown = k < 0.5 ? this.viewFrom : this.view;
     let squeeze = k < 1 ? Math.max(0.12, Math.abs(Math.cos(k * Math.PI))) : 1;
     if (this.flipK < 1) squeeze *= Math.max(0.25, Math.abs(Math.cos(this.flipK * Math.PI)));
+    squeeze = Math.max(0.46, squeeze); // (a body seen edge-on is still a body)
     if (squeeze < 1) {
       const [hx] = this.hip();
       ctx.save();

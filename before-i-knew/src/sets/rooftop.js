@@ -91,18 +91,18 @@ export function stairLook(g) {
   const p = g.player || { x: SX, y: 0 };
   const sorted = [...slits].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
   for (const s of sorted.slice(0, torch ? 2 : 3)) {
-    lights.push({ x: s.x + 6, y: s.y + 18, color: [0.5, 0.62, 1.0], intensity: 0.55, radius: 0.1, rim: 0.4 });
+    lights.push({ x: s.x + 6, y: s.y + 18, color: [0.5, 0.62, 1.0], intensity: 0.8, radius: 0.16, rim: 0.5 });
   }
   return {
     // dark, but never black: the steps and Sami still read outside the beam
-    ambient: [0.15, 0.158, 0.2],
-    fill: [0.09, 0.1, 0.13],
+    ambient: [0.25, 0.262, 0.32],
+    fill: [0.12, 0.13, 0.17],
     lights,
     groundShadow: 0.4,
     bloom: 0.85,
     exposure: 1.02,
     grain: 0.08,
-    grade: { sat: 0.5, contrast: 1.12, lift: 0.012, tint: [0.93, 0.97, 1.07], shadows: [0.85, 0.95, 1.15], highs: [1.06, 1.0, 0.92] },
+    grade: { sat: 0.62, contrast: 1.06, lift: 0.012, tint: [0.93, 0.97, 1.07], shadows: [0.85, 0.95, 1.15], highs: [1.06, 1.0, 0.92] },
     fog: { density: 0.03, height: 60, color: [0.1, 0.12, 0.18] },
     time: g.time,
   };
@@ -220,27 +220,32 @@ function bakeWall() {
     c.fillStyle = 'rgba(200,190,160,0.12)';
     c.fillRect(x0, fy - 108, x1 - x0, 3);
     // peeling: patches where the paint has lifted and the plaster beneath shows
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 15; i++) {
       const px = x0 + r() * (x1 - x0);
       const py = fy - 8 - r() * 92;
-      const w = 12 + r() * 46;
-      const h = 8 + r() * 30;
-      c.fillStyle = r() < 0.6 ? '#6d685e' : '#7a7467';
-      c.beginPath();
-      c.moveTo(px, py);
-      for (let a = 0; a < 7; a++) {
-        const ang = (a / 7) * TAU;
-        c.lineTo(px + Math.cos(ang) * w * (0.55 + r() * 0.5), py + Math.sin(ang) * h * (0.55 + r() * 0.5));
+      const w = 8 + r() * 34;
+      const h = 5 + r() * 20;
+      // an uneven, map-like patch: lobes, not facets, with a dark lifted edge
+      const pts = [];
+      for (let a = 0; a < 18; a++) {
+        const ang = (a / 18) * TAU;
+        const k = 0.6 + 0.22 * Math.sin(ang * 3 + i) + r() * 0.28;
+        pts.push([px + Math.cos(ang) * w * k, py + Math.sin(ang) * h * k]);
       }
-      c.closePath();
+      const patch = (dx, dy) => {
+        c.beginPath();
+        c.moveTo((pts[17][0] + pts[0][0]) / 2 + dx, (pts[17][1] + pts[0][1]) / 2 + dy);
+        pts.forEach((q, a) => {
+          const n2 = pts[(a + 1) % 18];
+          c.quadraticCurveTo(q[0] + dx, q[1] + dy, (q[0] + n2[0]) / 2 + dx, (q[1] + n2[1]) / 2 + dy);
+        });
+      };
+      c.fillStyle = 'rgba(12,18,17,0.45)';
+      patch(1.6, 2.2);
       c.fill();
-      // the curled edge of the flake, catching light
-      c.strokeStyle = 'rgba(150,175,168,0.5)';
-      c.lineWidth = 1.2;
-      c.beginPath();
-      c.moveTo(px - w * 0.6, py + h * 0.2);
-      c.quadraticCurveTo(px, py - h * 0.9, px + w * 0.6, py - h * 0.1);
-      c.stroke();
+      c.fillStyle = r() < 0.6 ? '#544f47' : '#5b554b';
+      patch(0, 0);
+      c.fill();
     }
     // flakes on the floor line
     for (let i = 0; i < 30; i++) {
@@ -548,6 +553,22 @@ export function drawStairwell(R, g, { t = g?.time || 0 } = {}) {
   const topY = CEIL_Y;
   wallBake ||= bakeWall();
 
+  // the night outside the cut walls, not a void
+  R.sky((c) => {
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const gn = c.createLinearGradient(0, 0, 0, R.H);
+    gn.addColorStop(0, '#0a0f22');
+    gn.addColorStop(1, '#18213f');
+    c.fillStyle = gn;
+    c.fillRect(0, 0, R.W, R.H);
+    const rs = rng(77);
+    for (let i = 0; i < 90; i++) {
+      c.fillStyle = `rgba(210,220,255,${0.15 + rs() * 0.45})`;
+      c.fillRect(rs() * R.W, rs() * R.H, 1.4, 1.4);
+    }
+    c.restore();
+  });
   // ---- the back wall and its doors
   R.paint((c) => {
     c.drawImage(wallBake.cv, wallBake.x0, wallBake.y0);
@@ -583,16 +604,16 @@ export function drawStairwell(R, g, { t = g?.time || 0 } = {}) {
       const dir = s.x < SX ? 1 : -1;
       const x0 = s.x - s.w / 2;
       const y0 = s.y + s.h;
-      const len = 120;
+      const len = 210;
       const gb = c.createLinearGradient(x0, y0, x0 + dir * 50, y0 + len);
-      gb.addColorStop(0, `rgba(120,150,255,${0.2 * f})`);
+      gb.addColorStop(0, `rgba(120,150,255,${0.3 * f})`);
       gb.addColorStop(1, 'rgba(120,150,255,0)');
       c.fillStyle = gb;
       c.beginPath();
       c.moveTo(x0, y0);
       c.lineTo(x0 + s.w, y0);
-      c.lineTo(x0 + s.w + dir * 56, y0 + len);
-      c.lineTo(x0 + dir * 56 + 6, y0 + len);
+      c.lineTo(x0 + s.w + dir * 118 + 14, y0 + len);
+      c.lineTo(x0 + dir * 118 - 14, y0 + len);
       c.closePath();
       c.fill();
       // the slit itself glows a little

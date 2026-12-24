@@ -285,7 +285,7 @@ export function nightLook(g) {
   if (a.shotAt && g.time - a.shotAt < 0.12) lights.push({ x: a.shotX, y: a.shotY, color: [1, 0.9, 0.7], intensity: 1.2, radius: 0.06, rim: 0.4 });
   return {
     // inside, dark but never black: enough to read Sami and the floor outside the beam
-    ambient: a.inside ? [0.2, 0.208, 0.27] : [0.16, 0.18, 0.26],
+    ambient: a.inside ? [0.29, 0.3, 0.38] : [0.2, 0.225, 0.32],
     // (and Sami himself, with the torch in his own hand, never a black shape)
     fill: a.part === 2 ? [0.17, 0.18, 0.23] : [0.09, 0.1, 0.13],
     lights,
@@ -546,6 +546,231 @@ const MOON_HOLES = [
   [420, floorY(5) - 120],
 ];
 
+// The rooms, as their people left them: each flat in its own colour of
+// distemper over a painted dado, doorways through to other rooms, a window
+// taped against the blasts, what hung on the walls. Baked once.
+let RUIN_WALL = null;
+function bakeRuinWall() {
+  const K = 1.4;
+  const W = X2.b1 - X2.b0;
+  const Y0 = floorY(6) - 20;
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(W * K);
+  cv.height = Math.ceil(-Y0 * K);
+  const c = cv.getContext('2d');
+  c.setTransform(K, 0, 0, K, -X2.b0 * K, -Y0 * K);
+  const r = rng(5);
+  c.fillStyle = '#4a4640';
+  c.fillRect(X2.b0, Y0, W, -Y0);
+  // [from, to, upper wall, dado] for each storey, ground floor first
+  const ROOMS = [
+    [[16, 780, '#6a655b', '#4e5a55'], [780, 1090, '#5c5850', '#454a48']],
+    [[16, 350, '#6e6a60', '#4b5450'], [350, 1090, '#7b7059', '#5f6e58']],
+    [[16, 330, '#69655c', '#4b5450'], [330, 1090, '#5d6f7a', '#4a5560']],
+    [[16, 270, '#69655c', '#4b5450'], [270, 1090, '#7d6660', '#6a504c']],
+    [[16, 270, '#69655c', '#4b5450'], [270, 1090, '#66705f', '#4f5a4c']],
+  ];
+  ROOMS.forEach((rooms, n) => {
+    const fy = floorY(n + 1);
+    const top = fy - FH;
+    for (const [x0, x1, up, dado] of rooms) {
+      c.fillStyle = up;
+      c.fillRect(x0, top, x1 - x0, FH);
+      c.fillStyle = dado;
+      c.fillRect(x0, fy - 78, x1 - x0, 78);
+      c.fillStyle = 'rgba(225,215,190,0.22)';
+      c.fillRect(x0, fy - 80, x1 - x0, 2.5);
+      c.fillStyle = 'rgba(20,16,12,0.4)';
+      c.fillRect(x0, fy - 9, x1 - x0, 9); // the skirting
+      // darker towards the ceiling and the corners
+      const sh = c.createLinearGradient(0, top, 0, fy);
+      sh.addColorStop(0, 'rgba(10,9,12,0.5)');
+      sh.addColorStop(0.35, 'rgba(10,9,12,0.06)');
+      sh.addColorStop(1, 'rgba(10,9,12,0.22)');
+      c.fillStyle = sh;
+      c.fillRect(x0, top, x1 - x0, FH);
+      for (const [ex, d] of [[x0, 1], [x1, -1]]) {
+        const cg = c.createLinearGradient(ex, 0, ex + d * 46, 0);
+        cg.addColorStop(0, 'rgba(8,8,10,0.5)');
+        cg.addColorStop(1, 'rgba(8,8,10,0)');
+        c.fillStyle = cg;
+        c.fillRect(Math.min(ex, ex + d * 46), top, 46, FH);
+      }
+    }
+  });
+  // plaster off the wall in uneven sheets, the block-work bare beneath
+  const fallen = (x, y, w, h) => {
+    const pts = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const k = 0.62 + r() * 0.42;
+      pts.push([x + Math.cos(a) * w * k, y + Math.sin(a) * h * k]);
+    }
+    const path = (o) => {
+      c.beginPath();
+      pts.forEach((q, i) => (i ? c.lineTo(q[0] + o, q[1] + o) : c.moveTo(q[0] + o, q[1] + o)));
+      c.closePath();
+    };
+    path(-2);
+    c.fillStyle = 'rgba(12,10,9,0.55)';
+    c.fill();
+    c.save();
+    path(0);
+    c.clip();
+    c.fillStyle = '#57524a';
+    c.fillRect(x - w * 1.1, y - h * 1.1, w * 2.2, h * 2.2);
+    for (let by = Math.floor((y - h) / 20) * 20, row = 0; by < y + h; by += 20, row++) {
+      for (let bx = Math.floor((x - w) / 40) * 40 - (row % 2) * 20; bx < x + w; bx += 40) {
+        c.fillStyle = ['#625c52', '#5a554c', '#696358'][Math.floor(r() * 3)];
+        c.fillRect(bx + 1.5, by + 1.5, 37, 17);
+      }
+    }
+    c.restore();
+    path(0);
+    c.strokeStyle = 'rgba(205,196,176,0.28)';
+    c.lineWidth = 1.4;
+    c.stroke();
+  };
+  for (const [x, f, y, w, h] of [[150, 1, 70, 64, 34], [560, 1, 60, 90, 40], [700, 1, 130, 50, 26], [880, 2, 60, 70, 38], [520, 2, 40, 54, 24], [110, 3, 80, 46, 30], [800, 3, 70, 84, 44], [420, 3, 34, 44, 20], [360, 4, 60, 44, 40], [740, 4, 120, 70, 34], [330, 5, 50, 60, 28], [760, 5, 90, 80, 40], [600, 5, 140, 40, 24]]) fallen(x, floorY(f) - 200 + y, w, h);
+  // doorways to other rooms, 90 by 186, a door left hanging in one or two
+  const door = (x, f, leaf) => {
+    const fy = floorY(f);
+    c.fillStyle = '#4b4036';
+    c.fillRect(x - 52, fy - 190, 104, 190);
+    const dg = c.createLinearGradient(0, fy - 184, 0, fy);
+    dg.addColorStop(0, '#0c0d13');
+    dg.addColorStop(1, '#1b1c24');
+    c.fillStyle = dg;
+    c.fillRect(x - 45, fy - 184, 90, 184);
+    // a little of the next room's window, far in
+    c.fillStyle = 'rgba(70,92,150,0.35)';
+    c.fillRect(x + 6, fy - 140, 20, 30);
+    if (leaf) {
+      c.fillStyle = leaf;
+      c.beginPath();
+      c.moveTo(x - 45, fy - 184);
+      c.lineTo(x - 14, fy - 172);
+      c.lineTo(x - 10, fy - 4);
+      c.lineTo(x - 45, fy);
+      c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.35)';
+      c.lineWidth = 2;
+      c.strokeRect(x - 40, fy - 160, 20, 56);
+      c.strokeRect(x - 40, fy - 90, 20, 66);
+    }
+  };
+  door(430, 1, '#5a6a62');
+  door(800, 2, null);
+  door(640, 5, '#6a5a48');
+  // windows, their glass taped in crosses, one with its blind down
+  const windowAt = (x, f, blind) => {
+    const y = floorY(f) - 158;
+    c.fillStyle = '#6a6254';
+    c.fillRect(x - 40, y - 6, 80, 88);
+    c.fillStyle = '#22305c';
+    c.fillRect(x - 34, y, 68, 76);
+    c.fillStyle = 'rgba(150,175,235,0.2)';
+    c.fillRect(x - 34, y, 68, 30);
+    c.fillStyle = '#5c5548';
+    c.fillRect(x - 2, y, 4, 76);
+    c.strokeStyle = 'rgba(206,196,170,0.55)';
+    c.lineWidth = 2.6;
+    c.beginPath();
+    for (const o of [-33, 3]) {
+      c.moveTo(x + o, y + 2);
+      c.lineTo(x + o + 30, y + 74);
+      c.moveTo(x + o + 30, y + 2);
+      c.lineTo(x + o, y + 74);
+    }
+    c.stroke();
+    if (blind) {
+      c.fillStyle = '#4f4a3e';
+      c.fillRect(x - 34, y, 68, 44);
+      c.fillStyle = 'rgba(0,0,0,0.28)';
+      for (let i = 4; i < 44; i += 7) c.fillRect(x - 34, y + i, 68, 1.6);
+    }
+  };
+  windowAt(640, 1, true);
+  windowAt(200, 1, false);
+  windowAt(880, 4, false);
+  windowAt(470, 5, true);
+  // kitchen tiles behind the stove, some gone
+  for (let ty = 0; ty < 5; ty++)
+    for (let tx = 0; tx < 9; tx++) {
+      if (r() < 0.2) continue;
+      c.fillStyle = r() < 0.5 ? '#8b9490' : '#7f8a88';
+      c.fillRect(X2.stove - 92 + tx * 20, floorY(2) - 130 + ty * 20, 18.6, 18.6);
+      if ((tx + ty) % 4 === 0) {
+        c.fillStyle = '#5f7a86';
+        c.fillRect(X2.stove - 88 + tx * 20, floorY(2) - 126 + ty * 20, 10.6, 10.6);
+      }
+    }
+  // what hung on the walls: pictures, one crooked, and the pale squares where others were
+  const frame = (x, y, w, h, tilt, gone) => {
+    c.save();
+    c.translate(x, y);
+    c.rotate(tilt);
+    if (gone) {
+      c.fillStyle = 'rgba(230,220,195,0.13)';
+      c.fillRect(-w / 2, -h / 2, w, h);
+    } else {
+      c.fillStyle = '#3d2f22';
+      c.fillRect(-w / 2, -h / 2, w, h);
+      c.fillStyle = '#a79c84';
+      c.fillRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6);
+      c.fillStyle = '#4a443c';
+      c.beginPath();
+      c.arc(0, -2, 5, 0, Math.PI * 2);
+      c.fill();
+      c.fillRect(-8, 4, 16, h / 2 - 8);
+    }
+    c.restore();
+  };
+  frame(530, floorY(2) - 140, 30, 38, 0.12);
+  frame(480, floorY(2) - 136, 26, 32, 0, true);
+  frame(400, floorY(4) - 138, 30, 38, 0, true);
+  frame(640, floorY(4) - 132, 34, 26, -0.2);
+  frame(700, floorY(3) - 140, 28, 36, 0, true);
+  frame(820, floorY(5) - 134, 30, 38, 0.05);
+  // damp risen from every floor, soot, and long cracks
+  for (let f = 1; f <= 5; f++) {
+    const td = c.createLinearGradient(0, floorY(f) - 60, 0, floorY(f));
+    td.addColorStop(0, 'rgba(20,18,15,0)');
+    td.addColorStop(1, 'rgba(20,18,15,0.32)');
+    c.fillStyle = td;
+    c.fillRect(X2.b0, floorY(f) - 60, W, 60);
+    c.strokeStyle = 'rgba(12,10,9,0.6)';
+    c.lineWidth = 1.4;
+    for (let k = 0; k < 2; k++) {
+      let x = 60 + r() * (W - 120);
+      let y = floorY(f) - FH + 18;
+      c.beginPath();
+      c.moveTo(x, y);
+      for (let i = 0; i < 8; i++) c.lineTo((x += (r() - 0.45) * 30), (y += 8 + r() * 14));
+      c.stroke();
+    }
+  }
+  // round each hole, the plaster blown off and the wall blackened; then the hole
+  for (const [hx, hy] of MOON_HOLES) {
+    const g = c.createRadialGradient(hx, hy, 30, hx, hy, 120);
+    g.addColorStop(0, 'rgba(10,9,8,0.8)');
+    g.addColorStop(1, 'rgba(10,9,8,0)');
+    c.fillStyle = g;
+    c.fillRect(hx - 120, hy - 120, 240, 240);
+    c.save();
+    c.globalCompositeOperation = 'destination-out';
+    c.beginPath();
+    for (let i = 0; i <= 14; i++) {
+      const ang = (i / 14) * Math.PI * 2;
+      const rr = 1 + 0.18 * Math.sin(i * 2.7 + hx);
+      c.lineTo(hx + Math.cos(ang) * 50 * rr, hy + Math.sin(ang) * 34 * rr);
+    }
+    c.fill();
+    c.restore();
+  }
+  return cv;
+}
+
 export function drawBuilding(R, g) {
   const a = g.a;
   const t = g.time;
@@ -565,31 +790,8 @@ export function drawBuilding(R, g) {
   });
 
   // the back wall of each floor, with the moon's holes cut through it
-  R.paint((c) => {
-    c.beginPath();
-    c.rect(X2.b0, floorY(6) - 20, X2.b1 - X2.b0, -floorY(6) + 20);
-    for (const [hx, hy] of MOON_HOLES) {
-      c.moveTo(hx + 50, hy);
-      c.ellipse(hx, hy, 50, 34, 0.2, 0, Math.PI * 2);
-    }
-    c.fillStyle = '#34322f';
-    c.fill('evenodd');
-    // stained plaster, a tide line of damp, soot around the holes
-    const r = rng(5);
-    for (let i = 0; i < 90; i++) {
-      c.fillStyle = `rgba(${r() < 0.5 ? '90,84,76' : '15,12,10'},0.25)`;
-      c.fillRect(X2.b0 + r() * (X2.b1 - X2.b0), floorY(6) + r() * -floorY(6), 20 + r() * 60, 10 + r() * 40);
-    }
-    // the tide line: damp that rose a hand's height off every floor
-    for (let f = 1; f <= 5; f++) {
-      const td = c.createLinearGradient(0, floorY(f) - 60, 0, floorY(f));
-      td.addColorStop(0, 'rgba(20,18,15,0)');
-      td.addColorStop(0.8, 'rgba(20,18,15,0.35)');
-      td.addColorStop(1, 'rgba(20,18,15,0.1)');
-      c.fillStyle = td;
-      c.fillRect(X2.b0, floorY(f) - 60, X2.b1 - X2.b0, 60);
-    }
-  });
+  RUIN_WALL ||= bakeRuinWall();
+  R.paint((c) => c.drawImage(RUIN_WALL, X2.b0, floorY(6) - 20, X2.b1 - X2.b0, 20 - floorY(6)));
   // plaster, where it hasn't fallen, and the blocks where it has
   R.surface((c) => {
     c.rect(X2.b0, floorY(6) - 20, X2.b1 - X2.b0, -floorY(6) + 20);
@@ -699,6 +901,19 @@ export function drawBuilding(R, g) {
     // the dropped ceiling on the third floor, and the wardrobe's bulk
     for (const k of g.level.ceilings) {
       if (!near(k.x0, k.x1)) continue;
+      // it hangs by its own steel from the slab above, bent under the weight
+      const slabY = Math.floor(k.y / FH) * FH + 16;
+      c.strokeStyle = '#5a4a3e';
+      c.lineWidth = 2.2;
+      c.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const u = (i + 0.5) / 7;
+        const bx = lerp(k.x0, k.x1, u);
+        const by = k.y - 40 - u * 10;
+        c.moveTo(bx + (i % 2 ? 7 : -5), slabY);
+        c.quadraticCurveTo(bx + (i % 2 ? -12 : 14), lerp(slabY, by, 0.55), bx, by + 3);
+      }
+      c.stroke();
       extrudePoly(c, [[k.x0 - 10, k.y - 40], [k.x1 + 10, k.y - 50], [k.x1, k.y], [k.x0, k.y + 2]], 14, { color: '#5a554d' });
       c.fillStyle = '#5a554d';
       c.beginPath();
@@ -861,8 +1076,8 @@ export function drawBuilding(R, g) {
 
 function diningTable(R, x, fy) {
   R.cast((c) => {
-    extrudeRect(c, x - 60, fy - 70, 120, 6, 24, { color: '#4a3a2c' }); // the table top
-    c.fillStyle = '#4a3a2c';
+    extrudeRect(c, x - 60, fy - 70, 120, 6, 24, { color: '#7a5e42' }); // the table top
+    c.fillStyle = '#7a5e42';
     c.fillRect(x - 60, fy - 70, 120, 6);
     c.fillRect(x - 54, fy - 64, 4, 64);
     c.fillRect(x + 50, fy - 64, 4, 64);
@@ -875,9 +1090,12 @@ function diningTable(R, x, fy) {
     }
     c.fillStyle = '#6a7a8a';
     c.fillRect(x + 2, fy - 86, 8, 14);
-    c.fillStyle = '#3e3024';
-    c.fillRect(x + 72, fy - 40, 30, 4);
-    c.fillRect(x + 98, fy - 90, 4, 90);
+    c.fillStyle = '#6a5038';
+    c.fillRect(x + 72, fy - 42, 32, 5);
+    c.fillRect(x + 99, fy - 92, 5, 92);
+    c.fillRect(x + 73, fy - 40, 4, 40);
+    c.fillRect(x + 97, fy - 92, 8, 5);
+    c.fillRect(x + 97, fy - 72, 8, 4);
     c.fillStyle = 'rgba(200,190,170,0.18)';
     c.fillRect(x - 60, fy - 76, 120, 4); // plaster dust
   });
@@ -1005,10 +1223,10 @@ export function stairFlight(R, xa, ya, xb, yb, { broken = -1, slab = false, t = 
       const sx = lerp(xa, xb, k / n);
       const sy = lerp(ya, yb, (k + 1) / n);
       const sw = (xb - xa) / n;
-      extrudeRect(c, Math.min(sx, sx + sw), sy, Math.abs(sw) + 1, 6 + (ya - yb) / n, 12, { color: '#4c4943' });
-      c.fillStyle = '#4c4943';
+      extrudeRect(c, Math.min(sx, sx + sw), sy, Math.abs(sw) + 1, 6 + (ya - yb) / n, 12, { color: '#77715f' });
+      c.fillStyle = '#77715f';
       c.fillRect(Math.min(sx, sx + sw), sy, Math.abs(sw) + 1, 6);
-      c.fillStyle = '#3a3733';
+      c.fillStyle = '#5a5549';
       c.fillRect(Math.min(sx, sx + sw), sy + 6, Math.abs(sw) + 1, (ya - yb) / n);
     }
     // the rail, bent

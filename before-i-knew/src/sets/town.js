@@ -566,6 +566,31 @@ export function block(R, spec, t = 0) {
             }
             c.closePath();
             c.fill();
+            // the room behind, open to the weather: its walls, soot licked up
+            // from the hole, the broken block-work round the edge
+            c.save();
+            c.clip();
+            paintRoom(c, wx - 10, wy - 12, ww + 20, wh + 24, seed * 43 + f * 11 + k * 7 + 3);
+            const soot = c.createLinearGradient(0, wy - 10, 0, wy + wh);
+            soot.addColorStop(0, 'rgba(10,8,7,0.8)');
+            soot.addColorStop(0.5, 'rgba(10,8,7,0.25)');
+            soot.addColorStop(1, 'rgba(10,8,7,0.5)');
+            c.fillStyle = soot;
+            c.fillRect(wx - 10, wy - 12, ww + 20, wh + 24);
+            c.restore();
+            c.strokeStyle = 'rgba(196,182,158,0.4)';
+            c.lineWidth = 3;
+            c.stroke();
+            const smoke = c.createLinearGradient(0, wy - 46, 0, wy);
+            smoke.addColorStop(0, 'rgba(24,19,16,0)');
+            smoke.addColorStop(1, 'rgba(24,19,16,0.42)');
+            c.fillStyle = smoke;
+            c.beginPath();
+            c.moveTo(wx - 2, wy);
+            c.quadraticCurveTo(wx + ww * 0.1, wy - 30, wx + ww * 0.35, wy - 46);
+            c.lineTo(wx + ww * 0.75, wy - 40);
+            c.quadraticCurveTo(wx + ww * 0.95, wy - 22, wx + ww + 2, wy);
+            c.fill();
             recess.push({ poly });
           } else {
             c.fillStyle = kind < 0.55 ? '#211b17' : '#2b241f';

@@ -237,6 +237,12 @@ export const ACT4 = {
     if (g.state.path === 'witness') g.runner.run(this.umSaid(g));
   },
 
+  // In Ahmad's classroom the frame stays in the room, not in its end wall.
+  camera(g) {
+    if (g.a?.mem !== 'school') return null;
+    return { x: Math.min(g.player.x + (g.lead ?? 110), END.school[0] - 40), y: -205, view: 1250 };
+  },
+
   // Um Said, who went out to Ahmad, is at her door; she knows Sami's step now.
   *umSaid(g) {
     const p = g.player;

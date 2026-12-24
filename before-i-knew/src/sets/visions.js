@@ -2917,7 +2917,11 @@ function bus(c, x, yb, dir, t) {
   c.font = `13px ${NASKH}`;
   c.textAlign = 'center';
   c.direction = 'rtl';
-  c.fillText('باب توما — المزة', L - 66, -Ht + 25);
+  c.save();
+  c.translate(L - 66, 0);
+  c.scale(dir, 1); // (read the right way round, whichever way it's going)
+  c.fillText('باب توما — المزة', 0, -Ht + 25);
+  c.restore();
   c.fillStyle = '#2a2e32';
   c.fillRect(L - 270, -Ht + 34, 8, 150);
   c.fillRect(L - 262, -Ht + 34, 60, 150);

@@ -1806,8 +1806,23 @@ export function drawSchool(R, g, { t = 0 } = {}) {
   });
   R.paint((c) => {
     // erased smears, and the lesson: a date and a line of Arabic, a sum
-    c.fillStyle = 'rgba(210,215,205,0.08)';
-    for (let k = 0; k < 7; k++) c.fillRect(bx0 + 20 + k * 70, by0 + 6 + (k % 3) * 30, 90, 18);
+    c.save();
+    c.beginPath();
+    c.rect(bx0, by0, bw, bh);
+    c.clip();
+    c.lineCap = 'round';
+    for (let k = 0; k < 26; k++) {
+      // the duster's arcs, one over another
+      c.strokeStyle = `rgba(210,215,205,${0.018 + (k % 4) * 0.008})`;
+      c.lineWidth = 16 + (k % 3) * 6;
+      const sx = bx0 + ((k * 137) % bw);
+      const sy = by0 + 16 + ((k * 61) % (bh - 24));
+      c.beginPath();
+      c.moveTo(sx - 60, sy + 12);
+      c.quadraticCurveTo(sx, sy - 20, sx + 70, sy + 8);
+      c.stroke();
+    }
+    c.restore();
     c.fillStyle = 'rgba(236,236,226,0.85)';
     c.textAlign = 'right';
     c.direction = 'rtl';

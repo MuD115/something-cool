@@ -731,6 +731,12 @@ export class Game {
     if (!this.holdFooting) this.lift = this.footing();
     R.cam.y += this.lift;
     const look = this.act.look(this);
+    // the torch throws a little back on the hand that holds it, and the face
+    if (this.torch.on && look.lights) {
+      const p = this.player;
+      const [hx, hy] = p.rig.world('handN');
+      look.lights = [...look.lights, { x: hx + p.f * 34, y: hy - 34, color: [1.0, 0.86, 0.66], intensity: 0.75 * (0.4 + 0.6 * this.torch.charge), radius: 0.1, rim: 0.5 }];
+    }
     const fade = Math.max(look.fade || 0, this.fade || 0);
     // the HUD steps out of full blackouts (title cards over black)
     const black = fade > 0.85;
