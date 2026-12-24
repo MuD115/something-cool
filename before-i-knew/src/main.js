@@ -6,7 +6,7 @@ import { Text } from './engine/text.js';
 import { Input, ACTIONS, keyLabel } from './engine/input.js';
 import { Settings } from './engine/settings.js';
 import { Menu } from './engine/menu.js';
-import { bindI18n, t, lang } from './engine/i18n.js';
+import { bindI18n, t, lang, num } from './engine/i18n.js';
 import { freshState, loadSave, writeSave, clearSave } from './engine/save.js';
 import { Game, TOOLS } from './game.js';
 import { ACT1 } from './story/act1.js';
@@ -859,9 +859,12 @@ const NB_CSS = `
 .nb-card img{border:5px solid #ece4d2;border-block-end-width:16px;box-sizing:border-box}
 .nb-name{font-weight:600;margin:0 0 .2rem}
 .nb-card p{margin:0}
+.nb-card p>span{display:block}
+.nb-card p>.en:not(:first-child){margin-block-start:.35em;opacity:.8}
 .nb-count{opacity:.7;font-size:.85em}
-.nb-toast{position:absolute;inset-block-start:14px;inset-inline-end:16px;z-index:40;padding:.35rem .7rem;border-radius:4px;background:rgba(20,17,14,.72);color:#efe6d2;font:500 13px/1.4 'IBM Plex Sans','IBM Plex Sans Arabic',sans-serif;opacity:0;transition:opacity .5s;pointer-events:none}
-.nb-toast.on{opacity:1}`;
+.nb-toast{position:absolute;inset-block-start:5%;inset-inline-end:2.2%;z-index:40;padding:.35rem .7rem;border-radius:4px;background:rgba(20,17,14,.72);color:#efe6d2;font:500 13px/1.4 'IBM Plex Sans','IBM Plex Sans Arabic',sans-serif;opacity:0;transition:opacity .5s;pointer-events:none}
+.nb-toast.on{opacity:1}
+@media (pointer:coarse){.nb-toast{inset-inline-end:calc(3% + 54px)}}`;
 function nbStyle() {
   if (document.getElementById('nb-css')) return;
   const st = document.createElement('style');
@@ -905,7 +908,7 @@ function notebookPage(panel, m) {
     b.type = 'button';
     b.className = 'menu-link';
     b.setAttribute('aria-pressed', String(nbTab === id));
-    b.innerHTML = `${esc(L[ar ? 0 : 1])} <span class="nb-count">${count[id][0]}/${count[id][1]}</span>`;
+    b.innerHTML = `${esc(L[ar ? 0 : 1])} <span class="nb-count">${num(count[id][0])}${ar ? ' من ' : '/'}${num(count[id][1])}</span>`;
     b.addEventListener('click', () => {
       nbTab = id;
       m.keepFocus = true;
@@ -950,7 +953,7 @@ function notebookPage(panel, m) {
       const got = d.endings[n];
       const E = ENDINGS[n];
       const fin = ACT4_LAST[n];
-      card(!got).innerHTML = got ? `<p class="nb-name">${esc(E[ar ? 'ar' : 'en'])}</p><p>${two([fin.ar, fin.en])}</p>` : `<p class="nb-name">${ar ? `النهاية ${n.toLocaleString('ar-EG')}` : `Ending ${n}`}</p><p>${esc(ar ? 'طريق لم يُمشَ بعد.' : 'A road not yet walked.')}</p>`;
+      card(!got).innerHTML = got ? `<p class="nb-name">${esc(E[ar ? 'ar' : 'en'])}</p><p>${two([fin.ar, fin.en])}</p>` : `<p class="nb-name">${ar ? `النهاية ${num(n)}` : `Ending ${n}`}</p><p>${esc(ar ? 'طريق لم يُمشَ بعد.' : 'A road not yet walked.')}</p>`;
     }
   }
   panel.appendChild(grid);
@@ -971,6 +974,7 @@ onNewEntry((kind, id) => {
   }
   const ar = lang() === 'ar';
   const who = kind === 'people' ? PEOPLE.find((q) => q.id === id)?.name[ar ? 0 : 1] : null;
+  el.dir = ar ? 'rtl' : 'ltr';
   el.textContent = who ? (ar ? `في الدفتر: ${who}` : `In the notebook: ${who}`) : ar ? 'شيء جديد في الدفتر' : 'Something new in the notebook';
   el.classList.add('on');
   clearTimeout(nbToastT);
@@ -1042,10 +1046,26 @@ function logPage(panel, m) {
 
 const menu = new Menu($('menu'), {
   t,
+  num,
   dir: () => (lang() === 'ar' ? 'rtl' : 'ltr'),
   header: () => `<p class="kicker"><span class="kicker-rule" aria-hidden="true"></span><span>${esc(t('kickerDate'))}</span></p>
     <h1><span class="ar" lang="ar" dir="rtl">قبل ما عرفت</span><span class="en" lang="en">Before I Knew</span></h1>
     <p class="tagline">${esc(t('tagline'))}</p>`,
+  // the other language, one tap away: menus and lines together
+  mainFoot: (panel, m) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'menu-link lang-link';
+    const to = lang() === 'ar' ? 'en' : 'ar';
+    b.lang = to;
+    b.textContent = to === 'ar' ? 'العربية' : 'English';
+    b.addEventListener('click', () => {
+      settings.set('lang', to);
+      settings.set('subtitles', to === 'ar' ? 'ar' : 'both');
+      m.render();
+    });
+    panel.appendChild(b);
+  },
   main: [
     {
       label: () => t('continue'),

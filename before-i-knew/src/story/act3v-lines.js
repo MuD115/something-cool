@@ -53,12 +53,12 @@ export const LINES = {
   // ---- 3E-3: the mukhabarat
   who: s('teacher', 'مين كتب هاد؟', 'Who wrote this?', '', 3),
   fold: s('teacher', 'اطوي هالورقة. حطّها بجيبتك. اوعى تحكي عنها لحدا. ما كانت هون. ما شفتها. فهمت؟', 'Fold this paper. Put it in your pocket. Don’t tell anyone about it. It was never here. I never saw it. Understand?', 'whisper', 7.5),
-  home: s('father', 'شو ما بتسمع بالبيت، ما بتحكي عنو بالمدرسة. وشو ما بتسمع بالمدرسة — بتنسى. فهمت؟', 'Whatever you hear at home, you don’t talk about at school. And whatever you hear at school — you forget. Understood?', 'whisper', 7),
+  home: s('father', 'شو ما بتسمع بالبيت، ما بتحكي عنو بالمدرسة. وشو ما بتسمع بالمدرسة، بتنساه. فهمت؟', 'Whatever you hear at home, you don’t talk about at school. And whatever you hear at school, you forget. Understood?', 'whisper', 7),
   why: s('father', 'مش لأنو غلط تحكي. لأنو في ناس بتعاقب الناس يلي بتحكي.', 'Not because it’s wrong to speak. Because there are people who punish the people who speak.', 'whisper', 6.5),
 
   // ---- 3F: the rooftop
-  damascus: s(null, 'دمشق. خمس كيلومترات. بتشوف النور — بيوت مضوية، سيارات، شوارع. عالم تاني. عالم بيعرف إنو نحنا هون. وبيكمّل.', 'Damascus. Five kilometres. You can see the light — lit homes, cars, streets. Another world. A world that knows we’re here. And carries on.', 'examine', 8.5),
-  ghouta: s(null, 'الغوطة. عتمة من كل الجهات. نقاط نور — شمعة هون، مولّد هونيك — بس أغلبها عتمة. من هون بتشوف الحصار بعيون طير.', 'Ghouta. Darkness in every direction. Points of light — a candle here, a generator there — but mostly dark. From here you see the siege through a bird’s eyes.', 'examine', 8.5),
+  damascus: s(null, 'دمشق. خمس كيلومترات. بتشوف النور: بيوت مضوية، سيارات، شوارع. عالم تاني. عالم بيعرف إنو نحنا هون. وبيكمّل.', 'Damascus. Five kilometres. You can see the light: lit homes, cars, streets. Another world. A world that knows we’re here. And carries on.', 'examine', 8.5),
+  ghouta: s(null, 'الغوطة. عتمة من كل الجهات. نقاط نور، شمعة هون، مولّد هونيك، بس أغلبها عتمة. من هون بتشوف الحصار بعيون طير.', 'Ghouta. Darkness in every direction. Points of light, a candle here, a generator there, but mostly dark. From here you see the siege through a bird’s eyes.', 'examine', 8.5),
 };
 
 // Title cards (in Aref Ruqaa).

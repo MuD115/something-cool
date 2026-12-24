@@ -28,6 +28,7 @@ export class Menu {
     this.root = root;
     this.o = opts;
     this.t = opts.t || ((k) => k);
+    this.num = opts.num || String;
     this.stack = [];
     this.mode = null; // 'main' | 'pause' | null
     root.classList.add('menu');
@@ -92,6 +93,7 @@ export class Menu {
     this.root.dataset.mode = this.mode;
     this.root.dir = this.o.dir?.() || 'ltr';
     this.root.lang = this.root.dir === 'rtl' ? 'ar' : 'en';
+    if (!this.keepFocus) this.root.scrollTop = 0;
     this.root.innerHTML = '';
     const panel = el('div', `menu-panel page-${page}`);
     this.root.appendChild(panel);
@@ -114,7 +116,7 @@ export class Menu {
       const b = el('button', 'menu-btn');
       b.type = 'button';
       const sub = val(it.sub);
-      b.innerHTML = `<span class="menu-btn-n">${String(n).padStart(2, '0')}</span><span class="menu-btn-text"><span class="menu-btn-label"></span>${sub ? '<span class="menu-btn-sub"></span>' : ''}</span>`;
+      b.innerHTML = `<span class="menu-btn-n">${this.num(String(n).padStart(2, '0'))}</span><span class="menu-btn-text"><span class="menu-btn-label"></span>${sub ? '<span class="menu-btn-sub"></span>' : ''}</span>`;
       b.querySelector('.menu-btn-label').textContent = val(it.label);
       if (sub) b.querySelector('.menu-btn-sub').textContent = sub;
       b.addEventListener('click', () => it.action(this));
@@ -138,6 +140,7 @@ export class Menu {
   pageMain(panel) {
     if (this.o.header) panel.appendChild(el('div', 'menu-header', val(this.o.header)));
     this.list(panel, this.o.main);
+    this.o.mainFoot?.(panel, this);
   }
 
   pagePause(panel) {
@@ -158,10 +161,13 @@ export class Menu {
   pageSettings(panel) {
     this.heading(panel, this.t('settings'));
     const s = this.o.settingsStore;
-    const form = el('div', 'menu-form');
+    const all = el('div', 'menu-form');
+    let form = all; // (a group and its rows stay together in one column)
     for (const f of this.o.settings) {
       if (f.group) {
+        form = el('section', 'menu-set');
         form.appendChild(el('h3', 'menu-group', this.t(f.group)));
+        all.appendChild(form);
         continue;
       }
       const row = el('label', `menu-row type-${f.type}`);
@@ -177,10 +183,10 @@ export class Menu {
         input.step = f.step ?? 0.05;
         input.value = s.get(f.key);
         input.style.setProperty('--fill', `${(s.get(f.key) / (f.max ?? 1)) * 100}%`);
-        const out = el('output', 'menu-row-value', fmt(f, s.get(f.key)));
+        const out = el('output', 'menu-row-value', this.num(fmt(f, s.get(f.key))));
         input.addEventListener('input', () => {
           s.set(f.key, +input.value);
-          out.textContent = fmt(f, +input.value);
+          out.textContent = this.num(fmt(f, +input.value));
           input.style.setProperty('--fill', `${(+input.value / (f.max ?? 1)) * 100}%`);
         });
         row.appendChild(input);
@@ -212,7 +218,7 @@ export class Menu {
       input.id = id;
       form.appendChild(row);
     }
-    panel.appendChild(form);
+    panel.appendChild(all);
     const foot = el('div', 'menu-foot');
     const reset = el('button', 'menu-link', this.t('restore'));
     reset.type = 'button';

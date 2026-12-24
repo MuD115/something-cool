@@ -12,7 +12,7 @@ const d = (...a) => ({ ...s(...a), draft: true });
 
 export const LINES = {
   // Scene 3C-1: Moonlight streets
-  ruin: s(null, 'بالليل البناية المدمّرة بتصير شي تاني. القمر بيعبّي الغرف المفتوحة بنور. كأنها بيوت أشباح — ساكنة بس مش فاضية.', 'At night the bombed building becomes something else. The moon fills the open rooms with light. Like ghost houses — inhabited but not occupied.', 'examine', 7),
+  ruin: s(null, 'بالليل البناية المدمّرة بتصير شي تاني. القمر بيعبّي الغرف المفتوحة بنور. كأنها بيوت أشباح، ساكنة بس مش فاضية.', 'At night the bombed building becomes something else. The moon fills the open rooms with light. Like ghost houses, inhabited but not occupied.', 'examine', 7),
   vine: s(null, 'نفس الدالية. بالليل الورق بيلمع. العنب لسا ما استوى. يمكن ما حدا رح يقطفو.', 'The same vine. At night the leaves shine. The grapes still aren’t ripe. Maybe no one will pick them.', 'examine', 6),
   quiet: s(null, 'ما في حدا بالشارع. بس أنا والقمر وصوت الزيز.', 'No one in the street. Just me, the moon and the crickets.', 'examine', 4.5),
 
@@ -22,10 +22,10 @@ export const LINES = {
 
   // Scene 3C-3: The wedding
   music: s(null, 'في موسيقى. من تحت الأرض.', 'Music. From under the ground.', 'examine', 3.4),
-  door: s(null, 'باب قبو. ورا الباب — موسيقى. عرس. ناس عم تتزوّج وسط الحصار. الحياة عم تصر على حالها.', 'A basement door. Behind it — music. A wedding. People getting married in the middle of a siege. Life insisting on itself.', 'examine', 7),
+  door: s(null, 'باب قبو. ورا الباب، موسيقى. عرس. ناس عم تتزوّج وسط الحصار. الحياة عم تصر على حالها.', 'A basement door. Behind it, music. A wedding. People getting married in the middle of a siege. Life insisting on itself.', 'examine', 7),
 
   // Scene 3C-4: The night garden
-  garden: s(null, 'حديقة خضرا. بندورة ونعنع وكوسا. حدا عم يسقيها بالليل — مي أقل تتبخّر، وأقل خطر. مجنون هالشخص. أو عاقل. صعب تفرّق.', 'A vegetable garden. Tomatoes, mint, courgettes. Someone waters them at night — less evaporation, less risk. This person is mad. Or sane. Hard to tell.', 'examine', 8),
+  garden: s(null, 'حديقة خضرا. بندورة ونعنع وكوسا. حدا عم يسقيها بالليل: مي أقل تتبخّر، وأقل خطر. مجنون هالشخص. أو عاقل. صعب تفرّق.', 'A vegetable garden. Tomatoes, mint, courgettes. Someone waters them at night: less evaporation, less risk. This person is mad. Or sane. Hard to tell.', 'examine', 8),
   can: s(null, 'سطل سقاية. نصّو مليان.', 'A watering can. Half full.', 'examine', 3),
   watered: s(null, 'التراب غمّق. طلعت ريحة النعنع.', 'The soil darkens. The smell of mint comes up.', 'examine', 4),
 };

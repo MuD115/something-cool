@@ -149,21 +149,6 @@ void main() {
     vec4 k = uLK[i];
     float att = k.x > 0.0 ? 1.0 / (1.0 + (dist * dist) / (k.x * k.x)) : 1.0;
 
-    float sh = 1.0;
-    if (k.y > 0.0) {
-      // The backdrop sits behind the actors: a backdrop pixel is shadowed
-      // by whatever occluder lies on the line back toward the light,
-      // scaled by 1/k — which enlarges shadows the further the wall is.
-      vec2 src = uLP[i] + (uv - uLP[i]) / k.y;
-      float s = texture(uOcc, src).a * 0.28;
-      s += texture(uOcc, src + vec2(k.z, 0.0)).a * 0.18;
-      s += texture(uOcc, src - vec2(k.z, 0.0)).a * 0.18;
-      s += texture(uOcc, src + vec2(0.0, k.z * aspect)).a * 0.18;
-      s += texture(uOcc, src - vec2(0.0, k.z * aspect)).a * 0.18;
-      sh = 1.0 - s * (1.0 - occ) * 0.92;
-    }
-    if (i == 0) sh *= 1.0 - gshd * uGroundShadow * (1.0 - occ);
-
     // Spotlights (the torch): fade outside a cone around the beam direction.
     vec4 sp = uLS[i];
     if (sp.z > -1.5) {
@@ -171,6 +156,24 @@ void main() {
       vec2 sd = normalize(sp.xy); // world and aspect-corrected uv share directions
       att *= smoothstep(sp.z, sp.w, dot(fromL, sd));
     }
+    // a light too weak here to see costs nothing more
+    if (att * max(uLC[i].r, max(uLC[i].g, uLC[i].b)) < 0.0015) continue;
+
+    float sh = 1.0;
+    if (k.y > 0.0 && occ < 0.99) {
+      // The backdrop sits behind the actors: a backdrop pixel is shadowed
+      // by whatever occluder lies on the line back toward the light,
+      // scaled by 1/k — which enlarges shadows the further the wall is.
+      vec2 src = uLP[i] + (uv - uLP[i]) / k.y;
+      float s = textureLod(uOcc, src, 0.0).a * 0.28;
+      s += textureLod(uOcc, src + vec2(k.z, 0.0), 0.0).a * 0.18;
+      s += textureLod(uOcc, src - vec2(k.z, 0.0), 0.0).a * 0.18;
+      s += textureLod(uOcc, src + vec2(0.0, k.z * aspect), 0.0).a * 0.18;
+      s += textureLod(uOcc, src - vec2(0.0, k.z * aspect), 0.0).a * 0.18;
+      sh = 1.0 - s * (1.0 - occ) * 0.92;
+    }
+    if (i == 0) sh *= 1.0 - gshd * uGroundShadow * (1.0 - occ);
+
     vec2 ld0 = dist > 0.0001 ? da / dist : vec2(0.0);
     // relief: how squarely this bit of surface faces the light, against how
     // squarely a flat one would (lights sit a little in front of the scene)
@@ -195,17 +198,17 @@ void main() {
 
   // Light shafts: march toward the sun through the emissive sky, blocked by occluders.
   if (uGod > 0.0) {
-    vec2 dir = (uv - uGodPos) / 48.0;
-    vec2 c = uv;
+    vec2 dir = (uv - uGodPos) / 24.0;
+    vec2 c = uv + dir * 0.5; // (24 longer steps on a half-size copy look the same as 48)
     float decay = 1.0;
     vec3 acc = vec3(0.0);
-    for (int i = 0; i < 48; i++) {
+    for (int i = 0; i < 24; i++) {
       c -= dir;
-      vec3 s = toLin(texture(uEmit, c).rgb) * (1.0 - texture(uOcc, c).a);
+      vec3 s = toLin(textureLod(uEmit, c, 1.0).rgb) * (1.0 - textureLod(uOcc, c, 1.0).a);
       acc += s * decay;
-      decay *= 0.955;
+      decay *= 0.912;
     }
-    col += acc / 48.0 * uGod;
+    col += acc / 24.0 * uGod;
   }
 
   // Bloom from the emissive layer's mip chain.

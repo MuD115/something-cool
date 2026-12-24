@@ -126,7 +126,7 @@
     z-index: -1;
     left: 50%;
     bottom: calc(var(--u) * -1.2);
-    width: calc(var(--u) * 100);
+    width: calc(var(--u) * 150);
     height: calc(100% + var(--u) * 4.5);
     transform: translateX(-50%);
     background: linear-gradient(to top, rgba(8, 7, 6, 0.72), rgba(8, 7, 6, 0.5) 45%, rgba(8, 7, 6, 0));
@@ -400,7 +400,8 @@
   }
   .menu[dir='rtl'] { background: linear-gradient(270deg, rgba(8, 7, 6, 0.94) 0%, rgba(8, 7, 6, 0.7) 42%, rgba(8, 7, 6, 0.1) 100%), linear-gradient(0deg, rgba(8, 7, 6, 0.5), rgba(8, 7, 6, 0) 40%); }
   .menu[dir='rtl'], .menu[dir='rtl'] :is(button, select, input, p, h2, h3, span) { font-family: var(--arabic); }
-  .menu[dir='rtl'] kbd, .menu[dir='rtl'] .menu-key, .menu[dir='rtl'] .menu-btn-n { font-family: var(--mono); }
+  .menu[dir='rtl'] kbd, .menu[dir='rtl'] .menu-key { font-family: var(--mono); }
+  [dir='rtl'] :is(.opt kbd, .menu-row-value, .timeline time, .story-t) { font-family: var(--arabic); }
   .menu[data-mode='pause'], .menu:not([data-page='main']) {
     background: rgba(8, 7, 6, 0.72);
     backdrop-filter: blur(8px) saturate(0.7);
@@ -412,7 +413,7 @@
   .page-main .menu-list { width: min(360px, 100%); }
   .menu-panel.page-settings { width: min(920px, 100%); }
   .page-settings .menu-form { display: block; columns: 2 300px; column-gap: 22px; }
-  .page-settings .menu-form > * { break-inside: avoid; margin-bottom: 3px; }
+  .page-settings .menu-set { display: grid; gap: 3px; break-inside: avoid; margin-bottom: 1em; }
   .page-settings .menu-group { break-after: avoid; }
   .page-settings .menu-row { padding-block: 0.38em; }
   .page-settings .menu-row.type-range { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -710,7 +711,8 @@
   @media (pointer: coarse) { #stage.playing #touch { display: block; } }
   .tpad { position: absolute; bottom: 4%; display: flex; gap: 8px; pointer-events: auto; }
   .tpad.left { left: 3%; }
-  .tpad.right { right: 3%; flex-wrap: wrap; justify-content: flex-end; max-width: 46%; }
+  /* two rows of three under the thumb, so the lines have the middle of the frame */
+  .tpad.right { right: 3%; display: grid; grid-template-columns: repeat(3, auto); }
   .tpad button, #t-menu, #t-skip {
     width: 52px;
     height: 52px;
@@ -731,7 +733,17 @@
   #t-skip { position: absolute; top: calc(4% + 52px); right: 3%; pointer-events: auto; width: 44px; height: 44px; }
   #tools { transition: opacity 0.6s; }
   #stage #tools.dark { opacity: 0 !important; }
-  @media (pointer: coarse) { #stage.playing #tools { bottom: auto; top: 16%; } }
+  @media (pointer: coarse) {
+    #stage.playing #tools { bottom: auto; top: 16%; }
+    .tool-key { display: none; }
+    /* menu and skip keep to the corner the objective doesn't use */
+    #stage[data-lang='ar'] :is(#t-menu, #t-skip) { right: auto; left: 3%; }
+  }
+  @media (pointer: coarse) and (min-aspect-ratio: 1/1) {
+    /* between the pads: 2 buttons on the left, 3 on the right */
+    #sub { left: calc(3% + 126px); right: calc(3% + 186px); width: auto; transform: none; }
+    #sub .sub-box { padding-inline: 0; }
+  }
   /* a choice is tapped directly: the pads step aside so they don't cover it */
   #stage:has(#choice:not([hidden])) #touch .tpad { visibility: hidden; }
 
@@ -757,6 +769,16 @@
   /* small screens: menus and sheets use the whole viewport, not just the letterboxed frame */
   @media (max-aspect-ratio: 1/1), (max-height: 520px) {
     .menu, .sheet { position: fixed; align-content: safe center; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 16px; overflow-y: auto; }
+  }
+  .page-main .lang-link { position: absolute; inset-block-start: 5%; inset-inline-end: 3%; }
+  .lang-link[lang='ar'] { font-family: var(--arabic) !important; }
+  .lang-link[lang='en'] { font-family: var(--sans) !important; }
+  @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+    .page-main { gap: 6px; }
+    .menu-panel.page-main { width: min(600px, 100%); }
+    .page-main .menu-list { width: 100%; grid-template-columns: 1fr 1fr; }
+    .page-main .tagline { max-width: 60ch; }
+    .page-pause .menu-btn { padding-block: 0.3em; }
   }
   @media (prefers-reduced-motion: reduce) {
     #card, #choice, #end, #view { transition: none; }

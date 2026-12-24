@@ -2,7 +2,7 @@
 // control prompts, title cards, the tool bar and the objective. Arabic is set
 // right-to-left above its English; settings choose which languages show.
 
-import { lang } from './i18n.js';
+import { lang, num } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -138,7 +138,9 @@ export class Text {
     en.className = 'en';
     en.textContent = line[1];
     el.append(ar, en);
+    el.style.width = '';
     el.hidden = false;
+    this.shrinkFloat();
     // restart the entrance
     el.style.animation = 'none';
     void el.offsetWidth;
@@ -147,6 +149,26 @@ export class Text {
     // is not cut off by it)
     this.due.float = { at: this.clock + dur, id };
     return id;
+  }
+
+  // Wrapped text leaves its box as wide as it was allowed to be: draw the box
+  // in to the longest line.
+  shrinkFloat() {
+    const el = this.floatEl;
+    const r = document.createRange();
+    let w = 0;
+    let lines = 0;
+    for (const p of el.children) {
+      r.selectNodeContents(p);
+      for (const q of r.getClientRects()) {
+        w = Math.max(w, q.width);
+        lines++;
+      }
+    }
+    if (!w || lines <= el.children.length) return;
+    const cs = getComputedStyle(el);
+    const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2;
+    el.style.width = `${Math.ceil(w + 2 + (cs.boxSizing === 'border-box' ? extra : 0))}px`;
   }
 
   placeFloat(u, v) {
@@ -231,11 +253,12 @@ export class Text {
     }
     const row = document.createElement('div');
     row.className = 'choice-opts';
+    el.dir = lang() === 'ar' ? 'rtl' : 'ltr';
     options.forEach((o, i) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'opt';
-      b.innerHTML = `<kbd>${i + 1}</kbd><span class="opt-text"><span class="ar" lang="ar" dir="rtl"></span><span class="en"></span>${o.note ? '<span class="note"></span>' : ''}</span>`;
+      b.innerHTML = `<kbd>${num(i + 1)}</kbd><span class="opt-text"><span class="ar" lang="ar" dir="rtl"></span><span class="en"></span>${o.note ? '<span class="note"></span>' : ''}</span>`;
       b.querySelector('.ar').textContent = o.ar;
       b.querySelector('.en').textContent = o.en;
       if (o.note) b.querySelector('.note').textContent = o.note;

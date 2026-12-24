@@ -14,8 +14,8 @@ const s = (who, ar, en, style = '', dur = null) => ({ who, ar, en, style, dur })
 
 export const LINES = {
   // 2C-1: sitting
-  kerb: s(null, 'رصيف. باطون مكسور. في خربشات عليه — أسماء وتواريخ. حدا كتب: "كنا هون."', 'A kerb. Cracked concrete. There are scratches on it — names and dates. Someone wrote: “We were here.”', 'examine', 7),
-  olive: s(null, 'زيتونة ماتت. يبست من قلة المي. الجذع لسا واقف. الأغصان مكسّرة — حدا قصّها للحطب.', 'A dead olive tree. Dried out from lack of water. The trunk still stands. The branches are broken off — someone cut them for firewood.', 'examine', 7.5),
+  kerb: s(null, 'رصيف. باطون مكسور. في خربشات عليه: أسماء وتواريخ. حدا كتب: "كنا هون."', 'A kerb. Cracked concrete. There are scratches on it: names and dates. Someone wrote: “We were here.”', 'examine', 7),
+  olive: s(null, 'زيتونة ماتت. يبست من قلة المي. الجذع لسا واقف. الأغصان مكسّرة، حدا قصّها للحطب.', 'A dead olive tree. Dried out from lack of water. The trunk still stands. The branches are broken off; someone cut them for firewood.', 'examine', 7.5),
 
   // 2C-1a: the university, 2009
   endure: s('ahmad', 'ليش لازم أتحمّل هاد الدكتور المملّ؟ أنا بدرس أدب.', 'Why do I have to endure this boring lecturer? I study literature.', 'whisper', 4.6),
@@ -30,7 +30,7 @@ export const LINES = {
 
   // 2C-2: Abu Yazan and the lighter
   gave: s('abu', 'أحمد أعطاني هدول.', 'Ahmad gave me these.', 'whisper', 3),
-  lighter: s(null, 'ولّاعة أحمد. زيبو قديمة. ما كان يدخّن — كان يستعملها يولّع الشمعات بالصف.', 'Ahmad’s lighter. An old Zippo. He didn’t smoke — he used it to light the candles in the classroom.', 'examine', 7),
+  lighter: s(null, 'ولّاعة أحمد. زيبو قديمة. ما كان يدخّن، كان يستعملها يولّع الشمعات بالصف.', 'Ahmad’s lighter. An old Zippo. He didn’t smoke. He used it to light the candles in the classroom.', 'examine', 7),
   need: s('abu', 'سامي. في ناس بدهن ياك.', 'Sami. There are people who need you.', '', 3.6),
   mother: s('abu', 'أمو لسا ما بتعرف. والليلة رح تجي. ولازم حدا يكون معها. حدا يعرف أحمد.', 'His mother still doesn’t know. And night is coming. And someone who knew Ahmad needs to be with her.', '', 7),
   beforeDark: s('abu', 'مش لازم هلّق. بس قبل الليل.', 'Not now. But before dark.', 'whisper', 3.6),

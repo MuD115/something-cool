@@ -356,6 +356,9 @@ export function lang() {
   return settingsRef?.get('lang') === 'ar' ? 'ar' : 'en';
 }
 
+// Any number the player sees, in the menu language's own digits.
+export const num = (n) => (lang() === 'ar' ? ar(n) : String(n));
+
 export function t(key) {
   const l = lang();
   return STR[l][key] ?? STR.en[key] ?? key;

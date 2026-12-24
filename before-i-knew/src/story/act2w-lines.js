@@ -27,9 +27,9 @@ export const LINES = {
   why: s('sami', 'ليش؟ القنّاص كان هناك.', 'Why? The sniper was there.', '', 3),
   wrong: s('umSaid', 'لأنو ما بيصير يضل هيك بالشمس. حرام. ما حدا بيستاهل يضل مكشوف هيك.', 'Because he can’t stay like that in the sun. It’s wrong. No one deserves to lie there exposed like that.', '', 7),
   whatSaw: s('sami', 'شو... شو شفتي؟', 'What... what did you see?', 'whisper', 3),
-  saw: s('umSaid', 'كان ماشي عشارع المدرسة. وحدو. ما كان راكض — كان ماشي عادي. سمعت الطلقة وبعدها شفتو. ما حسّ بشي.', 'He was walking down School Street. Alone. He wasn’t running — just walking normally. I heard the shot and then I saw him. He didn’t feel anything.', '', 9),
+  saw: s('umSaid', 'كان ماشي عشارع المدرسة. وحدو. ما كان راكض، كان ماشي عادي. سمعت الطلقة وبعدها شفتو. ما حسّ بشي.', 'He was walking down School Street. Alone. He wasn’t running, just walking normally. I heard the shot and then I saw him. He didn’t feel anything.', '', 9),
   bag: s('umSaid', 'كانت شنطتو وقعت جنبو. سحبتها لمّا طلعت. هون.', 'His bag had fallen next to him. I pulled it away when I went out. It’s here.', '', 5.5),
-  bagLook: s(null, 'شنطة أحمد. دفاتر الولاد يلي كان عم يصحّحها. قلم أزرق. وكاميرا — كان يصوّر فيها كل شي. قال: "لازم حدا يحكي قصتنا."', 'Ahmad’s bag. The children’s exercise books he was marking. A blue pen. And a camera — he used it to photograph everything. He said: “Someone has to tell our story.”', 'examine', 10),
+  bagLook: s(null, 'شنطة أحمد. دفاتر الولاد يلي كان عم يصحّحها. قلم أزرق. وكاميرا، كان يصوّر فيها كل شي. قال: "لازم حدا يحكي قصتنا."', 'Ahmad’s bag. The children’s exercise books he was marking. A blue pen. And a camera; he used it to photograph everything. He said: “Someone has to tell our story.”', 'examine', 10),
   takeIt: s('umSaid', 'خودها. هيي إلك أكتر مني.', 'Take it. It’s yours more than mine.', '', 3.5),
   camera: s(null, 'كاميرا أحمد. شاشة مكسورة بس لسا شغّالة. آخر صورة فيها: أولاد بالصف، عم يكتبوا بدفاترهن.', 'Ahmad’s camera. Cracked screen but still working. Last photo on it: children in class, writing in their exercise books.', 'examine', 8),
   mother: s('umSaid', 'أمو بتعرف؟', 'Does his mother know?', '', 2.6),
@@ -37,14 +37,14 @@ export const LINES = {
   tellHer: s('umSaid', 'لازم حدا يقلّها. ما بيصير تسمع من الشارع.', 'Someone has to tell her. She can’t hear it from the street.', '', 5),
 
   // 2B-1b: the baker
-  oven: s(null, 'فرن طين مبني من حجار وباطون. أبو فراس بناه بإيدو. بيخبز ست أرغفة كل ساعة. الطحين مش طحين — علف حيوانات مطحون. الخبز رمادي وخشن. بس ساخن.', 'A clay oven built from stones and concrete. Abu Firas built it by hand. He bakes six loaves an hour. The flour isn’t flour — it’s ground animal feed. The bread is grey and rough. But it’s hot.', 'examine', 10),
+  oven: s(null, 'فرن طين مبني من حجار وباطون. أبو فراس بناه بإيدو. بيخبز ست أرغفة كل ساعة. الطحين مش طحين، هاد علف حيوانات مطحون. الخبز رمادي وخشن. بس ساخن.', 'A clay oven built from stones and concrete. Abu Firas built it by hand. He bakes six loaves an hour. The flour isn’t flour, it’s ground animal feed. The bread is grey and rough. But it’s hot.', 'examine', 10),
   eat: s('baker', 'كل. إنت شكلك ما أكلت اليوم.', 'Eat. You look like you haven’t eaten today.', '', 3.4),
   thanks: s('sami', 'شكراً يا عمّو.', 'Thank you, uncle.', '', 2.2),
-  price: s('baker', 'بتعرف قديش كان سعر كيلو الطحين قبل الحصار؟ خمسين ليرة. هلّق — لو بتلاقي طحين حقيقي — عشرين ألف. وهاد مش طحين. هاد أكل بقر.', 'You know how much a kilo of flour cost before the siege? Fifty liras. Now — if you can find real flour — twenty thousand. And this isn’t flour. This is cow feed.', '', 10),
-  fills: s('baker', 'بس بيشبع. وإذا بيشبع — بينفع.', 'But it fills you up. And if it fills you up — it’ll do.', '', 4),
+  price: s('baker', 'بتعرف قديش كان سعر كيلو الطحين قبل الحصار؟ خمسين ليرة. هلّق، لو بتلاقي طحين حقيقي، عشرين ألف. وهاد مش طحين. هاد أكل بقر.', 'You know how much a kilo of flour cost before the siege? Fifty liras. Now, if you can find real flour, twenty thousand. And this isn’t flour. This is cow feed.', '', 10),
+  fills: s('baker', 'بس بيشبع. وإذا بيشبع، بينفع.', 'But it fills you up. And if it fills you up, it’ll do.', '', 4),
 
   // 2B-2: the wall, and Choice E
-  graffiti: s(null, 'رسمات ولاد ع الحيط. بيت وشمس وشجرة. طيّارة مرسومة بالأحمر. عائلة بتبتسم — محاطة بنار. تحتها بخط ولد: "بكرا أحلى."', 'Children’s drawings on the wall. A house, a sun, a tree. A helicopter drawn in red. A family smiling — surrounded by fire. Below it, in a child’s handwriting: “Tomorrow is more beautiful.”', 'examine', 10),
+  graffiti: s(null, 'رسمات ولاد ع الحيط. بيت وشمس وشجرة. طيّارة مرسومة بالأحمر. عائلة بتبتسم، محاطة بنار. تحتها بخط ولد: "بكرا أحلى."', 'Children’s drawings on the wall. A house, a sun, a tree. A helicopter drawn in red. A family smiling, surrounded by fire. Below it, in a child’s handwriting: “Tomorrow is more beautiful.”', 'examine', 10),
   scroll: s(null, 'صور أحمد. الولاد بالصف. بناية واقعة. ختيارة عم تعجن. عنب عالدالية. البلد من فوق سطح.', 'Ahmad’s photos. The children in class. A collapsed building. An old woman kneading dough. Grapes on a vine. The town from a rooftop.', 'examine', 7),
   // E2: listening (barks for the quiet path)
   son: s('woman', 'ابني طلع قبل الحصار بشهر. قال راجع بعد أسبوع.', 'My son left a month before the siege. He said he’d be back in a week.', '', 5),
@@ -54,7 +54,7 @@ export const LINES = {
   sami: s('abu', 'سامي.', 'Sami.', '', 1.6),
   uncle: s('sami', 'عمّو.', 'Uncle.', '', 1.6),
   gave: s('abu', 'أحمد أعطاني هدول من زمان. قلّي: "إذا صار شي، أعطيهن لسامي."', 'Ahmad gave me these a while ago. He told me: “If something happens, give them to Sami.”', '', 7),
-  lighter: s(null, 'ولّاعة أحمد. زيبو قديمة. ما كان يدخّن — كان يستعملها يولّع الشمعات بالصف.', 'Ahmad’s lighter. An old Zippo. He didn’t smoke — he used it to light the candles in the classroom.', 'examine', 7),
+  lighter: s(null, 'ولّاعة أحمد. زيبو قديمة. ما كان يدخّن، كان يستعملها يولّع الشمعات بالصف.', 'Ahmad’s lighter. An old Zippo. He didn’t smoke. He used it to light the candles in the classroom.', 'examine', 7),
   stillDoesnt: s('abu', 'أمو لسا ما بتعرف.', 'His mother still doesn’t know.', 'whisper', 3.6),
 };
 

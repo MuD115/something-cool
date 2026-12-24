@@ -3757,10 +3757,13 @@ export function damascusLook(g, foldK = 0) {
 
 // The traffic on the near lane: cars, taxis and the bus. Drawn by the set,
 // or after the people (they walk on the pavement behind it).
-function drawTrafficPass(R, t, k, sceneA, near) {
+// Whatever passes in front of Sami thins to a ghost, so he is never lost.
+function drawTrafficPass(R, t, k, sceneA0, near, px = null) {
   for (const v of traffic(t)) {
     const half = v.kind === 'bus' ? 540 : 230;
     if (!near(v.x - half, v.x + half)) continue;
+    const clear = px === null ? 1 : smooth(half - 40, half + 170, Math.abs(px - v.x));
+    const sceneA = sceneA0 * lerp(0.2, 1, clear);
     R.cast((c) => {
       c.save();
       c.globalAlpha = sceneA;
@@ -3771,7 +3774,7 @@ function drawTrafficPass(R, t, k, sceneA, near) {
     });
     R.shadow(
       (c) => {
-        c.fillStyle = 'rgba(0,0,0,0.5)';
+        c.fillStyle = `rgba(0,0,0,${0.5 * lerp(0.2, 1, clear)})`;
         const L = v.kind === 'bus' ? 520 : 215;
         c.fillRect(v.x - L, v.y - (v.kind === 'bus' ? 280 : 130), L * 2, v.kind === 'bus' ? 280 : 130);
       },
@@ -3788,5 +3791,5 @@ export function drawDamascusTraffic(R, g, { fold: fk = 0, t = g.time } = {}) {
   const sceneA = 1 - smooth(0.74, 0.97, k);
   if (sceneA <= 0.01) return;
   const near = (x0, x1) => k > 0.02 || (x1 > cam - 1700 && x0 < cam + 1700);
-  drawTrafficPass(R, t, k, sceneA, near);
+  drawTrafficPass(R, t, k, sceneA, near, g.player?.x ?? null);
 }

@@ -31,8 +31,14 @@ export const DEFAULTS = {
   version: 2,
 };
 
+// Someone whose browser speaks Arabic first starts in Arabic, menus and lines.
+function arabicFirst(v) {
+  if (/^ar\b/i.test(globalThis.navigator?.language || '')) Object.assign(v, { lang: 'ar', subtitles: 'ar' });
+}
+
 export class Settings {
-  constructor(key = KEY, defaults = DEFAULTS) {
+  // `first(values)` may adjust the defaults for someone who has never played.
+  constructor(key = KEY, defaults = DEFAULTS, first = arabicFirst) {
     this.key = key;
     this.defaults = defaults;
     this.values = structuredClone(defaults);
@@ -40,6 +46,7 @@ export class Settings {
     try {
       const raw = localStorage.getItem(key);
       if (raw) Object.assign(this.values, JSON.parse(raw));
+      else first?.(this.values);
     } catch {
       /* storage unavailable: defaults it is */
     }
