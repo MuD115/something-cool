@@ -47,19 +47,19 @@ export const LINES = {
   lane3_smoke: s(null, 'دولاب عم يحترق. حدا ولّعو عن قصد.', 'A tyre burning. Someone lit it on purpose.', 'examine', 4),
 
   // -------------------------------------- 2A-1b: the field hospital --
-  hospital: s(null, 'نقطة طبية. طبيب واحد ومسعف. بداوو كل شي من جروح القنّاص لحالات الجفاف. ما عندهن بنج كافي. ساعات بيضطرّوا يخيّطو بلا بنج.', 'A medical point. One doctor and a paramedic. They treat everything from sniper wounds to dehydration. They don’t have enough anaesthetic. Sometimes they stitch without it.', 'examine', 8.5),
+  hospital: s(null, 'نقطة طبية. طبيب واحد ومسعف. بداوو كل شي من جروح القنّاص لحالات الجفاف. ما عندهن بنج كافي. ساعات بيضطرّوا يخيّطوا بلا بنج.', 'A medical point. One doctor and a paramedic. They treat everything from sniper wounds to dehydration. They don’t have enough anaesthetic. Sometimes they stitch without it.', 'examine', 8.5),
   medic_1: s('medic', 'وين رايح يا أخي؟ الجنوبي ما في فيه شي.', 'Where are you going, brother? There’s nothing in the south.'),
-  medic_2: s('sami', 'صاحبي هناك.', 'My friend is there.', '', 2.6),
+  medic_2: s('sami', 'صاحبي هنيك.', 'My friend is there.', '', 2.6),
   medic_3: s('medic', 'أحمد؟', 'Ahmad?', '', 2.4),
   medic_4: s('medic', 'الله يرحمو. ما قدرنا نوصلّو.', 'God rest his soul. We couldn’t reach him.', '', 4),
-  medic_5: s('medic', 'الشارع مكشوف. ما حدا بيقدر يقطع من هناك.', 'The street is exposed. No one can cross there.'),
+  medic_5: s('medic', 'الشارع مكشوف. ما حدا بيقدر يقطع من هنيك.', 'The street is exposed. No one can cross there.'),
   medic_6: s('sami', 'بدي شوف.', 'I need to see.', '', 2.4),
 
   // ------------------------------------- 2A-2: the no-man's-land --
   shape: s(null, 'شكل مغطّى بحرام، وسط الشارع. لا بقدر وصلّو، ولا بقدر بعد نظري عنو.', 'A shape covered with a blanket, in the middle of the street. I can’t reach him, and I can’t look away.', 'examine', 6.5),
   man_1: s('man', 'إنت سامي؟ صاحب أحمد؟', 'Are you Sami? Ahmad’s friend?', 'whisper', 3.2),
   man_2: s('sami', 'إيه.', 'Yeah.', '', 1.8),
-  man_3: s('man', 'أم سعيد هيي يلي غطّتو. طلعت عليه وهي عارفة إنو القنّاص عم يرصدها. حطّت الحرام وبعدين رجعت. ما رماها هالمرة. الله أعلم ليش، رمى غيرها قبلها.', 'Um Said is the one who covered him. She went out knowing the sniper was watching. She put the blanket over him and came back. He didn’t shoot her, that time. God knows why. He’s shot others who tried.', 'whisper', 11),
+  man_3: s('man', 'أم سعيد هيّي يلي غطّتو. طلعت عليه وهي عارفة إنو القنّاص عم يرصدها. حطّت الحرام وبعدين رجعت. ما رماها هالمرة. الله أعلم ليش، رمى غيرها قبلها.', 'Um Said is the one who covered him. She went out knowing the sniper was watching. She put the blanket over him and came back. He didn’t shoot her, that time. God knows why. He’s shot others who tried.', 'whisper', 11),
   man_4: s('man', 'ما فينا نجيبو. الشارع مكشوف. القنّاص بالمبنى يلي فيه العلم، عالتلّة. بيشوف كل شي.', 'We can’t get him. The street is exposed. The sniper is in the building with the flag, on the hill. He can see everything.', 'whisper', 7),
 
   // ------------------------------------------ D1: the white cloth --

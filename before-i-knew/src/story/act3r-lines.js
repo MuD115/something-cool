@@ -38,7 +38,7 @@ export const LINES = {
   m_4: s('maher', 'بقبو مدرسة. وين؟', 'In a school basement. Where?', '', 2.8),
   sa_4: s('sami', 'بالحارة الشرقية.', 'In the eastern quarter.', '', 2.6),
   m_5: s('maher', 'والمسلحين يلي بالحارة الشرقية، مين بيعلّمهن؟', 'And the militants in the eastern quarter, who teaches them?', '', 4.5),
-  sa_5: s('sami', 'صاحبي كان يعلّم ولاد عمرهن تمان سنين. اسماءهن: رامي، سارة، يوسف، ليلى، عمر. بدك كمّل؟', 'My friend taught children aged eight. Their names: Rami, Sara, Youssef, Layla, Omar. Shall I go on?', '', 7),
+  sa_5: s('sami', 'صاحبي كان يعلّم ولاد عمرهن تمان سنين. أساميهن: رامي، سارة، يوسف، ليلى، عمر. بدك كمّل؟', 'My friend taught children aged eight. Their names: Rami, Sara, Youssef, Layla, Omar. Shall I go on?', '', 7),
   m_6: s('maher', 'قعود.', 'Sit down.', '', 2),
 
   // ---------------------------------------------------- beat 1: terms --
@@ -64,19 +64,19 @@ export const LINES = {
 
   // ------------------------------------------------- beat 3: the price --
   m_16: s('maher', 'حلوة. أصلية؟', 'Nice. Is it real?', '', 2.4),
-  sa_16: s('sami', 'هي لأحمد.', 'It’s Ahmad’s.', '', 2),
-  m_17: s('maher', 'أحمد ما عاد بدّو ياها.', 'Ahmad doesn’t need it any more.', '', 3),
+  sa_16: s('sami', 'هاي لأحمد.', 'It’s Ahmad’s.', '', 2),
+  m_17: s('maher', 'أحمد ما عاد بدو ياها.', 'Ahmad doesn’t need it any more.', '', 3),
   m_18: s('maher', 'هون ما في شي ببلاش. لا الطحين، ولا الدوا، ولا الجثث. قلّي شو معك.', 'Nothing here is free. Not flour, not medicine, not bodies. Tell me what you’ve got.', '', 6),
 
   // ------------------------------------------------------ G1: dignity --
   g1_1: s('sami', 'اليوم شفت ولاد عم ياكلوا علف. شفت ولاد عم يجمّعوا حديد ليشتروا خبز. أحمد كان يعلّمهن يقروا. ما بطلب منك شي غير إنو يندفن.', 'Today I saw children eating animal feed. I saw children collecting scrap metal to buy bread. Ahmad was teaching them to read. I’m not asking you for anything except that he’s buried.', '', 10),
   g1_2: s('maher', 'حكي حلو. الحكي ما بيشتري شي.', 'Nice speech. Speeches don’t buy anything.', '', 3.6),
-  g1_3: s('maher', 'هي بتكفّي. عشرين دقيقة قبل الفجر. إذا ما شافك حدا من شبابي، ما كنت هون. إذا شافوك، مش شغلتي.', 'That’ll do. Twenty minutes before dawn. If none of my men see you, you were never here. If they see you, it’s not my business.', '', 8),
+  g1_3: s('maher', 'هاي بتكفّي. عشرين دقيقة قبل الفجر. إذا ما شافك حدا من شبابي، ما كنت هون. إذا شافوك، مش شغلتي.', 'That’ll do. Twenty minutes before dawn. If none of my men see you, you were never here. If they see you, it’s not my business.', '', 8),
 
   // -------------------------------------------------------- G2: anger --
   g2_1: s('sami', 'شو بدك؟ ندفع لتندفن الناس؟ عم تجوّعوا ولاد! عم ترموا براميل ع بيوت! وإنت قاعد هون عم تشرب شاي وتبيع جثث؟', 'What do you want? Pay you so people can be buried? You’re starving children! You’re dropping barrels on houses! And you sit here drinking tea, selling bodies?', 'shout', 8.5),
   g2_2: s('maher', 'آخر واحد حكى هيك رجّعناه بكيس. إنت محظوظ إني تعبان الليلة.', 'The last man who talked like that, we sent back in a bag. You’re lucky I’m tired tonight.', '', 5.5),
-  g2_3: s('maher', 'بالفجر. تنين بس، وخمس دقايق. والقنّاص مش تبعي. إذا رمى، هاي إرادة الله.', 'At dawn. Two men only, and five minutes. The sniper isn’t mine. If he fires, that’s God’s will.', '', 7),
+  g2_3: s('maher', 'بالفجر. اتنين بس، وخمس دقايق. والقنّاص مش تبعي. إذا رمى، هاي إرادة الله.', 'At dawn. Two men only, and five minutes. The sniper isn’t mine. If he fires, that’s God’s will.', '', 7),
 
   // --------------------------------------------------------- G3: deal --
   g3_1: s('sami', 'بقدر ساعدك بشي.', 'I can help you with something.', 'whisper', 2.6),
@@ -92,7 +92,7 @@ export const LINES = {
   building: s(null, 'ست طوابق، ونصها ع الأرض. أنا مهندس. بعرف إنو ما لازم كون هون.', 'Six storeys, and half of it on the ground. I’m an engineer. I know I shouldn’t be in here.', 'examine', 5.5),
   dark: s(null, 'عتمة. بدّي الكشّاف.', 'Dark. I need the torch.', 'examine', 2.8),
   table: s(null, 'طاولة محطوط عليها صحون. كانوا عم يتعشّوا، أو رايحين يتعشّوا. ما رجعوا.', 'A table with plates set on it. They were eating dinner, or about to. They didn’t come back.', 'examine', 6),
-  stove: s(null, 'صوبة من تنكة. الحيط فوقها أسود. كانوا يحرقوا نايلون ليطبخوا. الريحة لسّا بالحيطان.', 'A stove made from a tin. The wall above it is black. They burned plastic to cook. The smell is still in the walls.', 'examine', 5),
+  stove: s(null, 'صوبة من تنكة. الحيط فوقها أسود. كانوا يحرقوا نايلون ليطبخوا. الريحة لسا بالحيطان.', 'A stove made from a tin. The wall above it is black. They burned plastic to cook. The smell is still in the walls.', 'examine', 5),
   drawing: s(null, 'رسمة ولد ع الحيط. بيت، وشمس، وأربعة ماسكين إيدين بعض.', 'A child’s drawing on the wall. A house, a sun, four people holding hands.', 'examine', 5),
   slab: s(null, 'بلاطة سقف واقعة ع الدرج. بطلع من فوقها، ع الحديد.', 'A ceiling slab has fallen across the stairs. I’ll climb over it, on the rebar.', 'examine', 4.5),
   slab_holds: s(null, 'تحرّكت. وثبتت.', 'It shifted. And held.', 'examine', 2.6),
@@ -116,6 +116,6 @@ export const LINES = {
 
 // Title cards (scene intros, in Aref Ruqaa).
 export const CARDS = {
-  open: [['الليل وصل.', 'Night has arrived.'], ['بالحصار، الليل مش بس عتمة. الليل هوي المكان يلي بتطلع فيه الأشياء يلي الشمس بتخبّيها.', 'Under siege, night isn’t just darkness. Night is the place where the things the sun hides come out.']],
-  after: [['الساعة عشرة بالليل.', 'Ten o’clock at night.'], ['والليل لسّا طويل.', 'And the night is still long.']],
+  open: [['الليل وصل.', 'Night has arrived.'], ['بالحصار، الليل مش بس عتمة. الليل هوّي المكان يلي بتطلع فيه الأشياء يلي الشمس بتخبّيها.', 'Under siege, night isn’t just darkness. Night is the place where the things the sun hides come out.']],
+  after: [['الساعة عشرة بالليل.', 'Ten o’clock at night.'], ['والليل لسا طويل.', 'And the night is still long.']],
 };

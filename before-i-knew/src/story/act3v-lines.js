@@ -67,5 +67,5 @@ export const CARDS = {
   y2008: [['٢٠٠٨', '2008'], ['العيد', 'Eid']],
   y2011: [['٢٠١١', '2011'], ['جمعة', 'A Friday']],
   y2001: [['٢٠٠١', '2001']],
-  close: [['الفجر عم يجي.', 'Dawn is coming.'], ['اللّيل خلص. بس القصة لسا.', 'The night is over. But the story isn’t.']],
+  close: [['الفجر عم يجي.', 'Dawn is coming.'], ['الليل خلص. بس القصة لسا.', 'The night is over. But the story isn’t.']],
 };

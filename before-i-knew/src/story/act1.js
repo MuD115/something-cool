@@ -57,7 +57,7 @@ export const ACT1 = {
     L.add({ id: 'vine', x: X.vine, y: -150, range: 90, label: LOOK, look: true, box: [118, 184], bx: 2, by: 64, outline: [[-54,86],[-56,-10],[-49,-75],[-25,-92],[27,-99],[45,-75],[56,-39],[69,-10],[69,86]], use: () => g.line(null, ['دالية عنب. لسا عم تطلع من بين الحجار. ما حدا قلّها إنو في حرب.', 'A grape vine. Still growing up through the stones. No one told it there’s a war.'], 5, 'examine') });
     L.add({ id: 'curtain', x: X.curtain0 + 40, y: -220, range: 90, label: LOOK, look: true, box: [362, 164], bx: 133, by: 46, outline: [[-178,-80],[-62,-77],[-5,-54],[73,-77],[178,-80],[178,79],[73,79],[73,25],[-61,25],[-61,79],[-178,79]], use: () => g.line(null, ['ستارة قنّاص. شراشف مشدودة بين البنايتين. الطلقة بتفوت منها بس القنّاص ما بيشوف مين بيمشي وراها.', 'A sniper curtain. Sheets strung between the buildings. The bullet goes through, but the sniper can’t see who’s walking behind it.'], 6, 'examine') });
     L.add({ id: 'shop', x: X.shop + 110, y: -170, range: 110, label: LOOK, look: true, box: [228, 214], bx: -1, by: 67, outline: [[-100,-105],[101,-105],[101,-74],[111,-63],[111,103],[-110,103],[-110,-63],[-100,-74]], use: () => g.line(null, ['دكّان أبو ريّان. كان يبيع كل شي: خبز وسكّر وسجاير. هلّق ما فيه غير غبرة.', 'Abu Rayyan’s shop. It used to sell everything: bread, sugar, cigarettes. Now there’s nothing in it but dust.'], 5.5, 'examine') });
-    L.add({ id: 'battery', x: X.battery + 60, y: -150, range: 90, label: LOOK, look: true, box: [100, 60], bx: 2, by: 68, use: () => g.line(null, ['بطارية سيارة. بتشحن عشر تلفونات إذا بدها. مصدر الكهربا الوحيد لنص الحارة. الصبي اسمو فادي، عمرو خمستعش، صار المسؤول عنها لأنو هوّي الوحيد اللي بيعرف يفكّ ويركّب.', 'A car battery. It can charge ten phones if it has to. The only source of electricity for half the neighbourhood. The boy is Fadi, fifteen. He became responsible for it because he’s the only one who knows how to wire it.'], 9, 'examine') });
+    L.add({ id: 'battery', x: X.battery + 60, y: -150, range: 90, label: LOOK, look: true, box: [100, 60], bx: 2, by: 68, use: () => g.line(null, ['بطارية سيارة. بتشحن عشر تلفونات إذا بدها. مصدر الكهربا الوحيد لنص الحارة. الصبي اسمو فادي، عمرو خمستعش، صار المسؤول عنها لأنو هوّي الوحيد يلي بيعرف يفكّ ويركّب.', 'A car battery. It can charge ten phones if it has to. The only source of electricity for half the neighbourhood. The boy is Fadi, fifteen. He became responsible for it because he’s the only one who knows how to wire it.'], 9, 'examine') });
     L.add({ id: 'scrap', x: X.scrap + 90, y: -60, range: 70, label: LOOK, look: true, box: [190, 76], bx: -15, by: 26, use: () => g.line(null, ['كومة حديد. نحاس. ألمنيوم. كانت بناية. هلّق هي عملة.', 'A pile of iron. Copper. Aluminium. It was a building. Now it’s currency.'], 5, 'examine') });
     L.add({ id: 'wing', x: X.collapsed + 120, y: -240, range: 80, label: LOOK, look: true, box: [320, 270], bx: 29, by: 102, outline: [[-158,138],[-71,19],[-34,-78],[18,-61],[99,-25],[156,-19],[198,28],[167,138]], use: () => g.line(null, ['جناح المدرسة الشرقي. انهار بقصف هاون قبل شهرين. ما كان فيه حدا. الولاد كانوا بالقبو.', 'The eastern wing of the school. Collapsed from mortar fire two months ago. No one was inside. The children were in the basement.'], 6.5, 'examine') });
     L.add({
@@ -78,7 +78,7 @@ export const ACT1 = {
               g.sound.click();
             });
             yield* g.say(null, ['شقفة مراية. بتشوف فيها حالك، أو بتشوف فيها شو ورا الحيطان.', 'A shard of mirror. You can see yourself in it, or you can see what’s around walls.'], 5, 'examine');
-            yield* g.say(null, ['شقفة مراية. بتبيّن فيها الطريق اللي ما عم تشوفها.', 'Mirror shard. It shows the road you can’t see.'], 4, 'item');
+            yield* g.say(null, ['شقفة مراية. بتبيّن فيها الطريق يلي ما عم تشوفها.', 'Mirror shard. It shows the road you can’t see.'], 4, 'item');
           })(),
         );
       },
@@ -220,7 +220,7 @@ export const ACT1 = {
     yield 1;
     yield* talk(g, [
       [SAMI, ['كيف الولاد اليوم؟', 'How were the kids today?']],
-      [AHMAD, ['منيحين. عم يتعلّمو ماضي وحاضر ومستقبل.', 'Good. They’re learning past, present and future.']],
+      [AHMAD, ['منيحين. عم يتعلّموا ماضي وحاضر ومستقبل.', 'Good. They’re learning past, present and future.']],
       [SAMI, ['بالقواعد تقصد.', 'You mean in grammar.']],
       [AHMAD, ['هيك قلت.', 'That’s what I said.']],
     ]);
@@ -235,8 +235,8 @@ export const ACT1 = {
 
     // Rami, who asked what "abroad" means.
     yield* talk(g, [
-      [AHMAD, ['بتعرف رامي؟ ابن أبو علي؟ اللي ساكنين بآخر الشارع؟', 'You know Rami? Abu Ali’s son? The ones who live at the end of the street?']],
-      [SAMI, ['الصغير؟ اللي ما بيوقف حكي؟', 'The little one? Who never stops talking?']],
+      [AHMAD, ['بتعرف رامي؟ ابن أبو علي؟ يلي ساكنين بآخر الشارع؟', 'You know Rami? Abu Ali’s son? The ones who live at the end of the street?']],
+      [SAMI, ['الصغير؟ يلي ما بيوقف حكي؟', 'The little one? Who never stops talking?']],
     ]);
     // the rubble: climb it
     const climbPrompt = g.runner.run(
@@ -252,7 +252,7 @@ export const ACT1 = {
     ]);
     yield 1.2;
     yield* talk(g, [
-      [AHMAD, ['يعني ما بيعرف. ما طلع من هون بحياتو. ما شاف شي غير هالحارة. "برّا" بالنسبالو كلمة مثل "تنّين": شي بيسمع فيه بس ما شافو.', 'He doesn’t know. He’s never been outside this neighbourhood in his life. He’s never seen anything else. “Abroad” is like “dragon” to him: something he’s heard of but never seen.']],
+      [AHMAD, ['يعني ما بيعرف. ما طلع من هون بحياتو. ما شاف شي غير هالحارة. "برّا" بالنسبالو كلمة متل "تنّين": شي بيسمع فيه بس ما شافو.', 'He doesn’t know. He’s never been outside this neighbourhood in his life. He’s never seen anything else. “Abroad” is like “dragon” to him: something he’s heard of but never seen.']],
     ]);
     yield () => climbPrompt.done;
 
@@ -276,7 +276,7 @@ export const ACT1 = {
     g.sound.ambience({ generator: 0.25, air: 0.4 });
     yield 0.6;
     yield* talk(g, [
-      [AHMAD, ['يلا، أنا رايح من هون. بدي مرّ عند أم سعيد وعيلتا، بنتن مريضة وما في حدا يشوفها.', 'Right, I’m heading off from here. I want to check on Um Said and her family. Their daughter’s ill and there’s no one to see her.']],
+      [AHMAD, ['يلا، أنا رايح من هون. بدي مرّ عند أم سعيد وعيلتها، بنتهن مريضة وما في حدا يشوفها.', 'Right, I’m heading off from here. I want to check on Um Said and her family. Their daughter’s ill and there’s no one to see her.']],
       [SAMI, ['من وين رايح؟ من شارع المدرسة؟', 'Which way are you going? Through School Street?']],
       [AHMAD, ['إي، أسرع.', 'Yeah, it’s quicker.']],
     ]);
@@ -1295,7 +1295,7 @@ export const ACT1 = {
     yield 2;
     p.f = 1;
     p.override = { ...POSES.grief, head: 0.3 };
-    yield* g.say(SAMI, ['إمتى؟', 'When?'], 2.6, 'whisper');
+    yield* g.say(SAMI, ['إيمتى؟', 'When?'], 2.6, 'whisper');
     yield GAP;
     yield* g.say(ABU, ['من نص ساعة. ساعة بالكتير.', 'Half an hour ago. An hour at most.'], 4);
     yield 1.5;
@@ -1315,7 +1315,7 @@ export const ACT1 = {
       p.override = null;
       yield* g.say(SAMI, ['بدي شوفو. وينو هلّق؟', 'I need to see him. Where is he now?']);
       yield GAP;
-      yield* g.say(ABU, ['سامي، ما فيك تروح. الشارع مكشوف. القنّاص لسا هناك.', 'Sami, you can’t go. The street is exposed. The sniper is still there.']);
+      yield* g.say(ABU, ['سامي، ما فيك تروح. الشارع مكشوف. القنّاص لسا هنيك.', 'Sami, you can’t go. The street is exposed. The sniper is still there.']);
       yield GAP;
       g.runner.run(g.walkPlayer(X.south - 20));
       yield* g.say(SAMI, ['وينو.', 'Where is he.'], 2.4);
@@ -1334,13 +1334,13 @@ export const ACT1 = {
       g.walkieMan.f = -1;
       yield* g.say(SAMI, ['مين عمل هيك. من وين إجت الطلقة.', 'Who did this. Where did the shot come from.']);
       yield GAP;
-      yield* g.say(WMAN, ['القنّاص عالتلّة الغربية. بالبناية اللي عليها العلم، بتعرفو. نفس القنّاص اللي من أسبوع.', 'The sniper on the western hill. In the building with the flag. You know it. Same sniper from last week.'], 6);
+      yield* g.say(WMAN, ['القنّاص عالتلّة الغربية. بالبناية يلي عليها العلم، بتعرفو. نفس القنّاص يلي من أسبوع.', 'The sniper on the western hill. In the building with the flag. You know it. Same sniper from last week.'], 6);
       yield GAP;
       yield* g.say(SAMI, ['في حدا شافو وهوّي واقع؟', 'Did anyone see him fall?']);
       yield GAP;
-      yield* g.say(WMAN, ['أم سعيد، هيّي اللي طلعت عليه. لحقوها الشباب بعدها. بس ما قدروا يجرّوه، الشارع مكشوف.', 'Um Said. She’s the one who went to him. Some of the men followed her. But they couldn’t move him. The street is exposed.'], 6.5);
+      yield* g.say(WMAN, ['أم سعيد، هيّي يلي طلعت عليه. لحقوها الشباب بعدها. بس ما قدروا يجرّوه، الشارع مكشوف.', 'Um Said. She’s the one who went to him. Some of the men followed her. But they couldn’t move him. The street is exposed.'], 6.5);
       yield GAP;
-      yield* g.say(SAMI, ['يعني لسا هناك.', 'So he’s still there.']);
+      yield* g.say(SAMI, ['يعني لسا هنيك.', 'So he’s still there.']);
       // Silence from the group. That's the answer.
       yield 3.5;
     } else {

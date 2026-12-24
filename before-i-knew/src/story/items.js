@@ -8,7 +8,7 @@ const pair = (L) => ({ ar: L.ar, en: L.en });
 
 export const ITEMS = {
   torch: { ar: 'مصباح بدينمو. دوّر المقبض وبيضوي شوي، وبس توقّف بيخفت.', en: 'A hand-crank torch. Wind the handle and it gives a little light; stop, and it fades.' },
-  mirror: { ar: 'شقفة مراية. بتبيّن فيها الطريق اللي ما عم تشوفها.', en: 'Mirror shard. It shows the road you can’t see.' },
+  mirror: { ar: 'شقفة مراية. بتبيّن فيها الطريق يلي ما عم تشوفها.', en: 'Mirror shard. It shows the road you can’t see.' },
   walkie: { ar: 'لاسلكي. بتسمع فيه تحذيرات الرصد. ما بيبعت، بس بيستقبل.', en: 'Walkie-talkie. You hear the spotters’ warnings. Receive only.' },
   whitecloth: pair(LINES.cloth_item),
   lighter: pair(LINES.lighter),

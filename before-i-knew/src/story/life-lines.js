@@ -6,7 +6,7 @@ export const HELP_LINES = {
   ball: ['شكراً عمو!', 'Thanks, uncle!'],
   carry: ['يسلمو إيديك.', 'Bless your hands.'],
   generator: ['ولك اشتغلت! كيف عملتها؟', 'It’s going! How did you do that?'],
-  tap: ['يسلمو عمو. هي التقيلة.', 'Thanks, uncle. That’s the heavy one.'],
+  tap: ['يسلمو عمو. هاي التقيلة.', 'Thanks, uncle. That’s the heavy one.'],
   laundry: ['الله يخليك يا ابني.', 'God keep you, son.'],
   dig: ['إي هيك. بدها بندورة هالأرض.', 'That’s it. This ground wants tomatoes.'],
   saw: ['ثبّت هون… إي، هيك.', 'Hold it there… yes, like that.'],
@@ -20,11 +20,11 @@ export const HELP_LABELS = {
   carry: ['احمل حجرة', 'Carry a block'],
   generator: ['جرّب الحبل', 'Try the cord'],
   tap: ['احمل البيدون', 'Carry a can'],
-  laundry: ['امسك السلّة', 'Hold the basket'],
+  laundry: ['أمسك السلّة', 'Hold the basket'],
   dig: ['احفر شوي', 'Dig a little'],
   saw: ['ثبّت اللوح', 'Steady the plank'],
   smoke: ['اقعد معه', 'Sit with him'],
-  hammer: ['ناوله مسمار', 'Pass a nail'],
+  hammer: ['ناوله مسماراً', 'Pass a nail'],
 };
 
 // Four neighbours with names, who turn up again later in the day. Which

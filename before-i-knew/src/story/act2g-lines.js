@@ -48,7 +48,7 @@ export const LINES = {
   suffer: s('umAhmad', 'تعذّب؟', 'Did he suffer?', '', 2.4),
   fast: s('sami', 'لا. كانت سريعة. ما حسّ بشي.', 'No. It was fast. He didn’t feel anything.', '', 4),
   thank: s('umAhmad', 'الحمدلله.', 'Thank God.', 'whisper', 2.4),
-  shirt: s('umAhmad', 'كنت عم خيّطلو قميص. بدّو ياه للعيد. ما خلصتو.', 'I was sewing him a shirt. He wanted it for Eid. I didn’t finish it.', '', 6),
+  shirt: s('umAhmad', 'كنت عم خيّطلو قميص. بدو ياه للعيد. ما خلصتو.', 'I was sewing him a shirt. He wanted it for Eid. I didn’t finish it.', '', 6),
   bring: s('umAhmad', 'ارجعلي ياه.', 'Bring him back to me.', '', 3.4),
   willing: s('sami', 'إن شاء الله.', 'God willing.', 'whisper', 3),
 };

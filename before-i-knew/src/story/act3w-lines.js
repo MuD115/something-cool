@@ -33,5 +33,5 @@ export const LINES = {
 // Title cards (in Aref Ruqaa).
 export const CARDS = {
   open: [['المشي بالليل', 'The Night Walk'], ['القمر عالي، والبلد فضّة.', 'The moon is high, and the town is silver.']],
-  close: [['نص الليل.', 'Midnight.'], ['والفجر لسّا بعيد.', 'And dawn is still a long way off.']],
+  close: [['نص الليل.', 'Midnight.'], ['والفجر لسا بعيد.', 'And dawn is still a long way off.']],
 };
