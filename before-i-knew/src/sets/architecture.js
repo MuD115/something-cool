@@ -1414,3 +1414,22 @@ export function blockWall(c, x, w, h, color = '#a3967f') {
   }
   c.drawImage(cv, x, -h - 6, w, h + 8);
 }
+
+// Anything else worth drawing once: `draw(c)` in world units, within the box
+// [x, y, w, h], kept under `key`.
+const ONCE = new Map();
+export function onceImage(c, key, [x, y, w, h], draw) {
+  let cv = ONCE.get(key);
+  if (!cv) {
+    const k = Math.min(1.3, 2000 / w, 2000 / h);
+    cv = document.createElement('canvas');
+    cv.width = Math.ceil(w * k);
+    cv.height = Math.ceil(h * k);
+    const cc = cv.getContext('2d');
+    cc.setTransform(k, 0, 0, k, -x * k, -y * k);
+    draw(cc);
+    if (ONCE.size > 40) ONCE.clear();
+    ONCE.set(key, cv);
+  }
+  c.drawImage(cv, x, y, w, h);
+}

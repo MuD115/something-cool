@@ -1040,7 +1040,7 @@ function heapImage(w, h, seed, color, rebar) {
     const cw = (6 + big * a * Math.min(96, w * 0.3)) * near;
     const ch = (4 + b * 6 + big * 7) * near;
     const kind = d;
-    const t = 0.7 + e * 0.24 + 0.14 * Math.min(1, -py / (h + 1)); // (paler where the sun gets at it)
+    const t = 0.5 + e * 0.32 + 0.17 * Math.min(1, -py / (h + 1)); // (paler where the sun gets at it)
     c.save();
     c.translate(px, Math.min(py, -ch * 0.4));
     c.rotate((b - 0.5) * (big > 0.4 ? 0.9 : 1.6));

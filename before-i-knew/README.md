@@ -417,6 +417,16 @@ people walk, run, crouch and bend is motion-captured (below).
   baked with the wall, and a few have someone home, as the hour has it: a figure passing by day, lamps
   at dusk, low candles at night, almost nothing at dawn.
 
+- **The town's fabric** ([`src/sets/architecture.js`](src/sets/architecture.js),
+  [`src/sets/foliage.js`](src/sets/foliage.js)): windows with frames, glass (some of it taped against
+  blast), shutters and sills; render that has stained, cracked and fallen away; wiring, downpipes and
+  meter boxes; a pavement, kerb and road seen in perspective; alleys running back between their own
+  buildings; the blocks behind, paler with distance; trees and vines leaf by leaf. Each is drawn once
+  into a canvas and reused, so the detail costs little per frame.
+- **Standing and moving** ([`src/world/walker.js`](src/world/walker.js)): walking feet lock to the ground
+  they land on, and standing feet stay put until the pose needs one elsewhere, when it's picked up and set
+  down. People who come to stand in the same place step apart (`spacing` in [`src/game.js`](src/game.js)).
+
 ## Tests
 
 [`tests/`](tests) plays the real game in a headless browser (Playwright), served from memory, so there
@@ -426,6 +436,8 @@ is no server to start.
   combination of Act One's choices, and one run that skips every line. It fails on page errors, scenes
   that get stuck, spoken lines that are cut off and end cards out of order. `--smoke` starts each
   scene for a minute; `--build` tests the single file; `--only e2` picks runs by name.
+- `node tests/audit.mjs` watches how everyone moves as the story plays: feet that slide, people who jump
+  from place to place, stand inside one another, walk backwards or turn on the spot, and Sami leaving the frame.
 - `node tests/controls.mjs` covers a gamepad on its own, the arrow keys on a choice, Skip, a script
   that throws, and the prompts before a save is replaced.
 - `node tests/shots.mjs <folder>` takes pictures along the way (`--phone`, `--ar`).

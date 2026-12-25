@@ -13,7 +13,7 @@
 import { lerp, clamp, rng, mixc, smooth } from '../engine/util.js';
 import * as T from '../sets/town.js';
 import { horizon, rgbOf } from '../sets/horizon.js';
-import { alleyImage } from '../sets/architecture.js';
+import { alleyImage, ageWall, windowIn, finish, spall, onceImage, blockWall, tinted } from '../sets/architecture.js';
 import { depthCast, deepScenery, figureBox } from '../engine/dof.js';
 import { DEPTH, extrudePoly, extrudeRect } from '../sets/depth.js';
 import * as A from '../sets/ambient.js';
@@ -286,13 +286,16 @@ export function burntCar(R, x, w = 240) {
     c.closePath();
     c.fill();
     // rust patches and soot
+    c.save();
+    c.clip(); // (on the body, not the air round it)
     const r = rng(x | 0);
-    for (let i = 0; i < 16; i++) {
-      c.fillStyle = r() < 0.5 ? 'rgba(130,64,34,0.55)' : 'rgba(20,16,14,0.6)';
+    for (let i = 0; i < 40; i++) {
+      c.fillStyle = r() < 0.5 ? 'rgba(130,64,34,0.4)' : 'rgba(20,16,14,0.45)';
       c.beginPath();
-      c.ellipse(x + 10 + r() * (w - 20), -30 - r() * 60, 6 + r() * 16, 4 + r() * 8, r() * 3, 0, Math.PI * 2);
+      c.ellipse(x + 10 + r() * (w - 20), -30 - r() * 60, 3 + r() * 12, 2 + r() * 6, r() * 3, 0, Math.PI * 2);
       c.fill();
     }
+    c.restore();
     // empty window frames
     c.fillStyle = '#14100e';
     c.beginPath();
@@ -482,7 +485,7 @@ function fieldHospital(R, x0, x1, t) {
 // shoulder-width. Drawn over the player, who crawls beneath it.
 function crawlWall(R) {
   const [x0, x1] = X.crawl;
-  R.cast((c) => {
+  R.cast((cc) => onceImage(cc, 'act2r-crawl', [x0 - 40, -360, x1 - x0 + 110, 366], (c) => {
     const r = rng(52);
     const pts = [[x0 - 30, 2], [x0 - 20, -300], [x0 + 40, -340], [x1 - 20, -310], [x1 + 30, -260], [x1 + 40, 2], [x1 - 6, 2]];
     // the gap: a ragged lip of concrete hanging over it
@@ -497,8 +500,37 @@ function crawlWall(R) {
     for (let i = 1; i < pts.length; i++) c.lineTo(...pts[i]);
     c.closePath();
     c.fill();
-    c.fillStyle = 'rgba(0,0,0,0.18)';
-    for (let i = 0; i < 6; i++) c.fillRect(x0 + r() * (x1 - x0), -300 + r() * 220, 30 + r() * 30, 3);
+    c.save();
+    c.clip();
+    // it was the front of a house: its blocks show where the render went when
+    // it came down, and one window of it is still in there, out of true
+    c.save();
+    c.translate(x0 - 40, 0);
+    blockWall(c, 0, x1 - x0 + 90, 345, '#998c76');
+    c.restore();
+    c.fillStyle = tinted('#a5977f', 5);
+    c.beginPath();
+    const ed = rng(77);
+    c.moveTo(x0 - 30, -118);
+    for (let k = 0; k <= 12; k++) c.lineTo(x0 - 30 + ((x1 - x0 + 70) * k) / 12, -128 - ed() * 44 - Math.sin(k) * 14);
+    c.lineTo(x1 + 40, -350);
+    c.lineTo(x0 - 30, -350);
+    c.fill();
+    c.save();
+    c.clip();
+    ageWall(c, x0 - 30, -350, x1 - x0 + 70, 350, 400, 0, 91, finish(5), { dado: false });
+    spall(c, x0 + 130, -230, 20, 40, rng(4));
+    c.translate(x0 + 60, -240);
+    c.rotate(-0.09);
+    windowIn(c, [-37, -54, 74, 107], 'shutter', finish(4), 12, null);
+    c.restore();
+    const shade0 = c.createLinearGradient(0, -340, 0, 0);
+    shade0.addColorStop(0, 'rgba(255,244,220,0.08)');
+    shade0.addColorStop(0.5, 'rgba(0,0,0,0)');
+    shade0.addColorStop(1, 'rgba(24,16,12,0.42)');
+    c.fillStyle = shade0;
+    c.fillRect(x0 - 40, -350, x1 - x0 + 90, 356);
+    c.restore();
     c.strokeStyle = '#3e3126';
     c.lineWidth = 2;
     for (let i = 0; i < 6; i++) {
@@ -508,7 +540,7 @@ function crawlWall(R) {
       c.quadraticCurveTo(rx + 6, -40, rx - 4, -30 - r() * 8);
       c.stroke();
     }
-  });
+  }));
 }
 
 // A first-floor balcony (its slab 224 up, over the ground-floor door), the rail
@@ -633,7 +665,7 @@ function guttedFlat(R, x) {
 function ruin(R, t, cut) {
   const [x0, x1] = X.ruin;
   const w = x1 - x0;
-  R.paint((c) => {
+  R.paint((cc) => onceImage(cc, 'act2r-ruin', [x0 - 20, -560, w + 90, 570], (c) => {
     // the torn outline has a thickness: the broken top edges and the right-hand
     // end of the standing walls, 28 deep, behind the façade
     extrudePoly(c, [[x0, 4], [x0, -520], [x0 + w * 0.45, -520], [x0 + w * 0.6, -430], [x0 + w * 0.8, -300], [x1, -220], [x1, 4]], 28, { color: '#8f846f' });
@@ -648,6 +680,17 @@ function ruin(R, t, cut) {
     c.lineTo(x1, 4);
     c.closePath();
     c.fill();
+    c.save();
+    c.clip();
+    ageWall(c, x0, -520, w, 520, 224, 2, 77, finish(5), { dado: false });
+    const g0 = c.createLinearGradient(0, -520, 0, 0);
+    g0.addColorStop(0, 'rgba(255,244,220,0.08)');
+    g0.addColorStop(1, 'rgba(30,20,14,0.34)');
+    c.fillStyle = g0;
+    c.fillRect(x0, -520, w, 524);
+    spall(c, x0 + w * 0.35, -330, 22, 60, rng(8));
+    spall(c, x0 + w * 0.62, -150, 16, 44, rng(9));
+    c.restore();
     // the slabs, sagging towards the street
     c.fillStyle = '#6f6656';
     for (const [y, drop] of [[-380, 60], [-250, 90], [-130, 40]]) {
@@ -679,7 +722,7 @@ function ruin(R, t, cut) {
     // windows on the standing half
     c.fillStyle = '#1c1714';
     // (74 x 107, the sill 86 above its floor; storeys of 224)
-    for (const [wx, fl] of [[x0 + 10, 0], [x0 + 10, 1], [x0 + 100, 1]]) c.fillRect(wx, -fl * 224 - 86 - 107, 74, 107);
+for (const [wx, fl, kind] of [[x0 + 10, 0, 'grille'], [x0 + 10, 1, 'glass'], [x0 + 100, 1, 'sheet']]) windowIn(c, [wx, -fl * 224 - 86 - 107, 74, 107], kind, finish(5), 40 + fl + (wx | 0), null);
     // the doorway: 92 wide, 205 tall
     c.fillStyle = '#0b0908';
     c.fillRect(X.ruinDoor - 46, -205, 92, 205);
@@ -696,17 +739,7 @@ function ruin(R, t, cut) {
     c.lineTo(X.ruinDoor - 46, 0);
     c.fill();
     c.restore();
-  });
-  R.surface((c) => {
-    c.moveTo(x0, 4);
-    c.lineTo(x0, -520);
-    c.lineTo(x0 + w * 0.45, -520);
-    c.lineTo(x0 + w * 0.6, -430);
-    c.lineTo(x0 + w * 0.8, -300);
-    c.lineTo(x1, -220);
-    c.lineTo(x1, 4);
-    c.closePath();
-  }, 'concrete', { scale: 1.25, seed: 2 });
+  }));
   if (cut > 0)
     R.paint((c) => {
       // inside: a dark room and the slab that fell into it, a ramp up to the

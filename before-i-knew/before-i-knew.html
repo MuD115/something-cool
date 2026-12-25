@@ -1648,7 +1648,10 @@ void main() {
     rim += uLC[i] * min(att * 1.6, 1.0) * k.w * edge * max(dot(nrm, ld), 0.0);
   }
 
-  vec3 col = base * light + rim * occ + emit;
+  // (the light round someone's edge is the light on their clothes and skin,
+  // not a white line drawn round them)
+  vec3 edgeCol = mix(base * 1.7 + 0.035, vec3(0.32), 0.16);
+  vec3 col = base * light + min(rim, vec3(1.6)) * edgeCol * occ + emit;
 
   // Ground fog: thickest at street level, thinning with height, drifting.
   if (uFog.x > 0.0) {
@@ -1984,7 +1987,7 @@ class Renderer {
     gl.uniform1f(u.uGrain, look.grain ?? 0.05);
     gl.uniform1f(u.uExposure, look.exposure ?? 1);
     const rel = look.relief ?? 1;
-    gl.uniform4f(u.uRelief, this.fx.relief ? 0.9 * rel : 0, this.fx.relief ? 1.0 : 0, 0.22 * (look.contact ?? 1), this.fx.dirt ? (look.dirt ?? 0.35) : 0);
+    gl.uniform4f(u.uRelief, this.fx.relief ? 0.5 * rel : 0, this.fx.relief ? 1.0 : 0, 0.22 * (look.contact ?? 1), this.fx.dirt ? (look.dirt ?? 0.35) : 0);
     const fog = look.fog;
     if (fog) {
       const f = this.cam.frame(W, H, 1);
@@ -6050,6 +6053,1446 @@ function clearSave() {
 return { freshState, loadSave, writeSave, clearSave };
 })();
 
+// ---- src/sets/architecture.js
+const __src_sets_architecture = (() => {
+// The town's fabric, up close: windows with their frames, glass and
+// shutters; what years of weather, wiring and shelling have left on a wall;
+// the street in front, from the doorsteps to the middle of the road; alleys
+// running away from us; and the town behind, one layer paler than the next.
+//
+// Almost everything here is drawn once into a canvas and reused, so it can
+// afford to be careful. Light comes from the upper left, as the sun does.
+
+const { rng, lerp, clamp } = __src_engine_util;
+const TAU = Math.PI * 2;
+const rgbOf = (h) => {
+  if (h[0] === '#') return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return h.match(/[\d.]+/g).slice(0, 3).map(Number);
+};
+const css = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+const blend = (a, b, k) => {
+  const A = rgbOf(a);
+  const B = rgbOf(b);
+  return css(A.map((v, i) => lerp(v, B[i], k)));
+};
+const tone = (h, k) => css(rgbOf(h).map((v) => clamp(v * k, 0, 255)));
+
+// ------------------------------------------------------------- a wall's --
+// How each building was finished, and by whom: its render's own warmth, the
+// colour of its joinery, whether its ground floor was painted.
+const RENDER = [
+  [1.04, 0.99, 0.9], // sand
+  [1.08, 0.95, 0.84], // a faded peach
+  [0.94, 0.98, 0.96], // grey-green distemper
+  [1.05, 1.03, 0.97], // old whitewash
+  [1.06, 0.98, 0.82], // ochre
+  [0.95, 0.97, 1.02], // a blue nearly gone
+  [1.0, 0.94, 0.9], // brick dust
+];
+const JOINERY = ['#d8d2c4', '#5b4433', '#40584f', '#48647a', '#8a7a62', '#6b6d6a'];
+const SHUTTER = ['#8f7f66', '#5f7468', '#5c7488', '#a59880', '#7b5d47', '#86897f'];
+function finish(seed) {
+  const r = rng(seed * 211 + 17);
+  return {
+    render: RENDER[Math.floor(r() * RENDER.length)],
+    joinery: JOINERY[Math.floor(r() * JOINERY.length)],
+    shutter: SHUTTER[Math.floor(r() * SHUTTER.length)],
+    leaves: r() < 0.34, // louvred leaves either side, or a roller in a box
+    surround: Math.floor(r() * 3), // a stone architrave, a concrete lintel, or none
+    dado: r() < 0.5 ? ['#7d6a55', '#6f7b78', '#8a6656', '#756f60', '#66727c'][Math.floor(r() * 5)] : null,
+  };
+}
+// the render's own colour, over a wall's (whatever hour it's painted for)
+function tinted(color, seed) {
+  const t = finish(seed).render;
+  const c = rgbOf(color);
+  return `#${c.map((v, i) => Math.round(clamp(v * t[i], 0, 255)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+// The joinery of a window: an outer frame, two casements and a light over.
+function windowFrame(c, [x, y, w, h], color, { transom = 0.26 } = {}) {
+  c.fillStyle = color;
+  const ty = y + h * transom;
+  c.fillRect(x, y, 3.5, h);
+  c.fillRect(x + w - 3.5, y, 3.5, h);
+  c.fillRect(x, y, w, 3.5);
+  c.fillRect(x, y + h - 4, w, 4);
+  c.fillRect(x + w / 2 - 2.2, ty, 4.4, h * (1 - transom));
+  c.fillRect(x, ty - 1.8, w, 3.6);
+  // each member's lit edge and its shadow
+  c.fillStyle = 'rgba(255,250,235,0.22)';
+  c.fillRect(x + w / 2 - 2.2, ty, 1, h * (1 - transom));
+  c.fillRect(x + 3.5, ty - 1.8, w - 7, 1);
+  c.fillStyle = 'rgba(0,0,0,0.35)';
+  c.fillRect(x + w / 2 + 2.2, ty + 2, 1.2, h * (1 - transom) - 6);
+  c.fillRect(x + 3.5, ty + 1.8, w - 7, 1.4);
+}
+
+// Glass, where there still is some: the sky in it, a crack, the tape people
+// put across to hold it together when it goes.
+function glazing(c, [x, y, w, h], q) {
+  const ty = y + h * 0.26;
+  const panes = [
+    [x + 3.5, y + 3.5, w - 7, h * 0.26 - 5],
+    [x + 3.5, ty + 2, w / 2 - 5.7, h * 0.74 - 6],
+    [x + w / 2 + 2.2, ty + 2, w / 2 - 5.7, h * 0.74 - 6],
+  ];
+  const taped = q() < 0.3;
+  for (const [px, py, pw, ph] of panes) {
+    const k = q();
+    if (k < 0.32) continue; // gone
+    c.save();
+    c.beginPath();
+    if (k < 0.55) {
+      // what's left in the frame, in points
+      c.moveTo(px, py);
+      c.lineTo(px + pw * 0.7, py);
+      c.lineTo(px + pw * 0.38, py + ph * 0.22);
+      c.lineTo(px + pw * 0.3, py + ph * 0.55);
+      c.lineTo(px + pw * 0.12, py + ph * 0.62);
+      c.lineTo(px, py + ph);
+    } else c.rect(px, py, pw, ph);
+    c.clip();
+    const g = c.createLinearGradient(px, py, px + pw * 0.8, py + ph);
+    g.addColorStop(0, 'rgba(186,204,216,0.5)');
+    g.addColorStop(0.42, 'rgba(150,170,184,0.26)');
+    g.addColorStop(0.43, 'rgba(120,138,150,0.12)');
+    g.addColorStop(1, 'rgba(120,130,138,0.2)');
+    c.fillStyle = g;
+    c.fillRect(px, py, pw, ph);
+    if (k > 0.86) {
+      // starred by a splinter
+      c.strokeStyle = 'rgba(235,240,244,0.5)';
+      c.lineWidth = 0.7;
+      const sx = px + pw * (0.3 + q() * 0.4);
+      const sy = py + ph * (0.3 + q() * 0.4);
+      for (let i = 0; i < 7; i++) {
+        const a = q() * TAU;
+        c.beginPath();
+        c.moveTo(sx, sy);
+        c.lineTo(sx + Math.cos(a) * pw, sy + Math.sin(a) * pw);
+        c.stroke();
+      }
+    }
+    if (taped && k > 0.55) {
+      c.strokeStyle = 'rgba(196,176,138,0.75)';
+      c.lineWidth = 2.6;
+      c.beginPath();
+      c.moveTo(px, py);
+      c.lineTo(px + pw, py + ph);
+      c.moveTo(px + pw, py);
+      c.lineTo(px, py + ph);
+      c.stroke();
+    }
+    c.restore();
+  }
+}
+
+// The slats of a shutter: each one a lit lip over a dark gap.
+function slats(c, x, y, w, h, color, pitch = 5) {
+  c.fillStyle = color;
+  c.fillRect(x, y, w, h);
+  for (let s = y + 1; s < y + h - 1; s += pitch) {
+    c.fillStyle = 'rgba(255,250,235,0.16)';
+    c.fillRect(x, s, w, 1.2);
+    c.fillStyle = 'rgba(0,0,0,0.3)';
+    c.fillRect(x, s + pitch - 1.6, w, 1.6);
+  }
+}
+
+// A whole window in its opening. `room(c)` paints what's behind it.
+// kinds: 'glass', 'shutter', 'sheet', 'blocks', 'grille'
+function windowIn(c, rect, kind, style, seed, room) {
+  const [x, y, w, h] = rect;
+  const q = rng(seed * 57 + 11);
+  // the surround, standing a little proud of the wall
+  if (style.surround === 0) {
+    c.fillStyle = 'rgba(0,0,0,0.2)';
+    c.fillRect(x - 5, y - 6, w + 14, h + 11);
+    c.fillStyle = 'rgba(232,220,196,0.62)';
+    c.fillRect(x - 8, y - 9, w + 16, h + 12);
+    c.strokeStyle = 'rgba(70,56,42,0.25)';
+    c.lineWidth = 1;
+    c.strokeRect(x - 4, y - 5, w + 8, h + 8);
+    c.fillStyle = 'rgba(255,250,235,0.35)';
+    c.fillRect(x - 8, y - 9, w + 16, 1.4);
+  } else if (style.surround === 1) {
+    c.fillStyle = 'rgba(30,22,16,0.3)';
+    c.fillRect(x - 9, y - 2, w + 20, 5);
+    c.fillStyle = 'rgba(198,188,168,0.75)';
+    c.fillRect(x - 11, y - 14, w + 22, 13);
+    c.fillStyle = 'rgba(255,250,235,0.3)';
+    c.fillRect(x - 11, y - 14, w + 22, 1.4);
+  } else {
+    c.strokeStyle = 'rgba(235,226,206,0.35)';
+    c.lineWidth = 2.5;
+    c.strokeRect(x - 1.2, y - 1.2, w + 2.4, h + 2.4);
+  }
+  c.save();
+  c.beginPath();
+  c.rect(x, y, w, h);
+  c.clip();
+  c.fillStyle = '#1d1814';
+  c.fillRect(x, y, w, h);
+  if (kind === 'glass' || kind === 'grille') {
+    room?.(c);
+    // someone's curtain
+    if (q() < 0.42) {
+      const cc = ['#a08468', '#74858a', '#b3a27c', '#8a6574', '#c4b8a0'][Math.floor(q() * 5)];
+      const cw = w * (0.24 + q() * 0.26);
+      const lft = q() < 0.5;
+      c.fillStyle = cc;
+      const cx = lft ? x + 2 : x + w - cw - 2;
+      c.beginPath();
+      c.moveTo(cx, y);
+      c.lineTo(cx + cw, y);
+      c.quadraticCurveTo(cx + cw * (lft ? 0.7 : 1), y + h * 0.6, cx + cw * (lft ? 0.82 : 1), y + h);
+      c.lineTo(cx + (lft ? 0 : cw * 0.18), y + h);
+      c.quadraticCurveTo(cx + (lft ? 0 : cw * 0.3), y + h * 0.6, cx, y);
+      c.fill();
+      for (let i = 1; i < 5; i++) {
+        c.fillStyle = i % 2 ? 'rgba(0,0,0,0.16)' : 'rgba(255,250,235,0.1)';
+        c.fillRect(cx + (cw * i) / 5, y, 2, h);
+      }
+    }
+    windowFrame(c, rect, style.joinery);
+    glazing(c, rect, q);
+  } else if (kind === 'blocks') {
+    // bricked up, in a hurry
+    c.fillStyle = '#8b857a';
+    c.fillRect(x, y, w, h);
+    for (let row = 0, yy = y + h - 20; yy > y - 20; yy -= 20, row++) {
+      for (let xx = x - (row % 2 ? 19 : 0); xx < x + w; xx += 38) {
+        const k = 0.88 + q() * 0.2;
+        c.fillStyle = css([141 * k, 135 * k, 124 * k]);
+        c.fillRect(xx + 1.2, yy + 1.2, 36, 18);
+        c.fillStyle = 'rgba(255,250,235,0.12)';
+        c.fillRect(xx + 1.2, yy + 1.2, 36, 1.4);
+        c.fillStyle = 'rgba(0,0,0,0.18)';
+        c.fillRect(xx + 1.2, yy + 17.5, 36, 1.7);
+      }
+    }
+  } else if (kind === 'sheet') {
+    // plastic sheeting, nailed on battens, bellied by the draught
+    room?.(c);
+    const g = c.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, 'rgba(206,212,214,0.78)');
+    g.addColorStop(0.5, 'rgba(158,168,174,0.68)');
+    g.addColorStop(1, 'rgba(184,190,192,0.76)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, y + h * 0.98);
+    c.quadraticCurveTo(x + w * 0.55, y + h * 0.9, x, y + h);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.3)';
+    c.lineWidth = 1.2;
+    for (let i = 0; i < 5; i++) {
+      const sx = x + w * q();
+      c.beginPath();
+      c.moveTo(sx, y);
+      c.quadraticCurveTo(sx + (q() - 0.5) * 30, y + h * 0.5, sx + (q() - 0.5) * 44, y + h);
+      c.stroke();
+    }
+    c.fillStyle = '#6a5540';
+    c.fillRect(x, y, w, 4);
+    c.fillRect(x + w * 0.48, y, 3.5, h);
+  }
+  // the wall's own shade in the opening: under the lintel, and down the
+  // side the sun can't get round
+  const top = c.createLinearGradient(0, y, 0, y + 26);
+  top.addColorStop(0, 'rgba(8,6,5,0.72)');
+  top.addColorStop(0.35, 'rgba(8,6,5,0.4)');
+  top.addColorStop(1, 'rgba(8,6,5,0)');
+  c.fillStyle = top;
+  c.fillRect(x, y, w, 26);
+  const sd = c.createLinearGradient(x, 0, x + 17, 0);
+  sd.addColorStop(0, 'rgba(8,6,5,0.6)');
+  sd.addColorStop(1, 'rgba(8,6,5,0)');
+  c.fillStyle = sd;
+  c.fillRect(x, y, 17, h);
+  c.fillStyle = 'rgba(226,212,184,0.5)'; // the far reveal, lit
+  c.fillRect(x + w - 3, y + 5, 3, h - 5);
+  c.restore();
+
+  if (kind === 'shutter') {
+    const down = h * (0.45 + q() * 0.55);
+    // (a roller, let down as far as it'll go; the box it lives in)
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w, h);
+    c.clip();
+    const lean = q() < 0.25 ? (q() - 0.5) * 0.09 : 0;
+    c.translate(x + w / 2, y);
+    c.rotate(lean);
+    slats(c, -w / 2 - 3, 0, w + 6, down, style.shutter);
+    c.fillStyle = tone(style.shutter, 0.7);
+    c.fillRect(-w / 2 - 3, down - 5, w + 6, 5);
+    c.fillStyle = 'rgba(0,0,0,0.4)';
+    c.fillRect(-w / 2 - 3, down, w + 6, 6);
+    if (q() < 0.5) {
+      // a dent, or a slat or two gone
+      c.fillStyle = 'rgba(20,15,12,0.85)';
+      c.fillRect(-w * 0.3, down * (0.3 + q() * 0.4), w * (0.3 + q() * 0.3), 4.5);
+    }
+    c.restore();
+    const sh = c.createLinearGradient(0, y, 0, y + 14);
+    sh.addColorStop(0, 'rgba(8,6,5,0.5)');
+    sh.addColorStop(1, 'rgba(8,6,5,0)');
+    c.fillStyle = sh;
+    c.fillRect(x, y, w, 14);
+  }
+  // louvred leaves folded back on the wall
+  if (style.leaves && kind !== 'blocks' && kind !== 'shutter') {
+    const lw = Math.min(w * 0.4, 26);
+    for (const s of [-1, 1]) {
+      if (q() < 0.18) continue; // blown off
+      const hang = q() < 0.2 ? (q() - 0.3) * 0.16 * s : 0;
+      c.save();
+      c.translate(s < 0 ? x - 3 : x + w + 3, y);
+      c.rotate(hang);
+      const lx = s < 0 ? -lw : 0;
+      c.fillStyle = 'rgba(20,14,10,0.3)';
+      c.fillRect(lx + 4, 3, lw, h);
+      c.fillStyle = tone(style.shutter, 0.92);
+      c.fillRect(lx, -1, lw, h + 1);
+      slats(c, lx + 3, 4, lw - 6, h * 0.46, style.shutter, 4);
+      slats(c, lx + 3, h * 0.54, lw - 6, h * 0.42, style.shutter, 4);
+      c.restore();
+    }
+  }
+  // the sill: a slab of stone, its shadow, and where the rain runs off it
+  c.fillStyle = 'rgba(28,20,14,0.34)';
+  c.fillRect(x - 6, y + h + 5, w + 16, 5);
+  c.fillStyle = '#b9ad97';
+  c.fillRect(x - 8, y + h - 1, w + 16, 6.5);
+  c.fillStyle = 'rgba(255,250,235,0.5)';
+  c.fillRect(x - 8, y + h - 1, w + 16, 1.4);
+  c.fillStyle = 'rgba(0,0,0,0.22)';
+  c.fillRect(x - 8, y + h + 4, w + 16, 1.5);
+  for (const s of [0.02, 0.9]) stain(c, x + w * s, y + h + 7, 7 + q() * 6, 40 + q() * 50, 0.2, q);
+  // things people keep on a sill
+  const on = q();
+  if (kind !== 'blocks' && on < 0.16) {
+    const px = x + w * (0.2 + q() * 0.5);
+    c.fillStyle = '#94583a';
+    c.beginPath();
+    c.moveTo(px - 8, y + h - 14);
+    c.lineTo(px + 8, y + h - 14);
+    c.lineTo(px + 6, y + h - 1);
+    c.lineTo(px - 6, y + h - 1);
+    c.fill();
+    c.fillStyle = 'rgba(255,240,220,0.25)';
+    c.fillRect(px - 8, y + h - 14, 16, 2);
+    for (let i = 0; i < 9; i++) {
+      c.fillStyle = ['#5d7440', '#718a4c', '#4c6236'][i % 3];
+      c.beginPath();
+      c.ellipse(px + (q() - 0.5) * 20, y + h - 18 - q() * 16, 4.6, 2.6, q() * 3, 0, TAU);
+      c.fill();
+    }
+  } else if (kind === 'glass' && on < 0.28) {
+    // a rug hung out to air
+    const rw = w * 0.5;
+    const rx = x + w * 0.24;
+    const rc = ['#8e3f34', '#3f5872', '#7c6a3c'][Math.floor(q() * 3)];
+    c.fillStyle = 'rgba(20,14,10,0.3)';
+    c.fillRect(rx + 4, y + h, rw, 52);
+    c.fillStyle = rc;
+    c.fillRect(rx, y + h - 3, rw, 50);
+    c.fillStyle = 'rgba(240,226,196,0.55)';
+    c.fillRect(rx + 3, y + h + 3, rw - 6, 2);
+    c.fillRect(rx + 3, y + h + 40, rw - 6, 2);
+    for (let i = 0; i < 3; i++) {
+      c.save();
+      c.translate(rx + rw * (0.2 + i * 0.3), y + h + 22);
+      c.rotate(Math.PI / 4);
+      c.fillRect(-4, -4, 8, 8);
+      c.restore();
+    }
+  }
+}
+
+// Water that has run down the same way for years: a soft-edged, tapering
+// streak, darkest where it starts.
+function stain(c, x, y, w, len, a, q, col = '58,46,36') {
+  const g = c.createLinearGradient(0, y, 0, y + len);
+  g.addColorStop(0, `rgba(${col},${a})`);
+  g.addColorStop(0.4, `rgba(${col},${a * 0.55})`);
+  g.addColorStop(1, `rgba(${col},0)`);
+  c.fillStyle = g;
+  for (const k of [1, 0.55]) {
+    c.beginPath();
+    c.moveTo(x - (w * k) / 2, y);
+    c.quadraticCurveTo(x - w * k * 0.4, y + len * 0.5, x - w * k * 0.1 + (q() - 0.5) * 3, y + len);
+    c.quadraticCurveTo(x + w * k * 0.4, y + len * 0.5, x + (w * k) / 2, y);
+    c.fill();
+  }
+}
+
+// Render fallen from the wall, the blocks bare behind it.
+function bare(c, cx, cy, rw, rh, q) {
+  const pts = [];
+  const n = 13;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    const k = 0.66 + q() * 0.5;
+    pts.push([cx + Math.cos(a) * rw * k, cy + Math.sin(a) * rh * k]);
+  }
+  const path = () => {
+    c.beginPath();
+    pts.forEach((p, i) => (i ? c.lineTo(...p) : c.moveTo(...p)));
+    c.closePath();
+  };
+  c.save();
+  path();
+  c.clip();
+  c.fillStyle = 'rgba(112,102,90,0.95)';
+  c.fillRect(cx - rw * 1.3, cy - rh * 1.3, rw * 2.6, rh * 2.6);
+  const y0 = Math.floor((cy - rh * 1.3) / 20) * 20;
+  for (let yy = y0, row = 0; yy < cy + rh * 1.3; yy += 20, row++) {
+    for (let xx = Math.floor((cx - rw * 1.3) / 40) * 40 - (row % 2 ? 20 : 0); xx < cx + rw * 1.3; xx += 40) {
+      const k = 0.85 + q() * 0.25;
+      c.fillStyle = css([150 * k, 139 * k, 122 * k]);
+      c.fillRect(xx + 1.4, yy + 1.4, 37, 17.4);
+      c.fillStyle = 'rgba(0,0,0,0.14)';
+      c.fillRect(xx + 1.4, yy + 16.4, 37, 2.4);
+    }
+  }
+  // the thickness of the render, shading the top and left of the hollow
+  c.shadowColor = 'rgba(20,14,10,0.9)';
+  c.shadowBlur = 5;
+  c.shadowOffsetX = 4;
+  c.shadowOffsetY = 5;
+  c.strokeStyle = 'rgba(20,14,10,0.65)';
+  c.lineWidth = 2;
+  path();
+  c.stroke();
+  c.restore();
+  c.strokeStyle = 'rgba(250,240,220,0.4)';
+  c.lineWidth = 1.6;
+  path();
+  c.stroke();
+}
+
+// Where splinters struck: a chip of pale render, the hole in the middle.
+function spall(c, cx, cy, n, spread, q) {
+  for (let i = 0; i < n; i++) {
+    const a = q() * TAU;
+    const d = Math.sqrt(q()) * spread;
+    const px = cx + Math.cos(a) * d * 1.3;
+    const py = cy + Math.sin(a) * d;
+    const s = 1 + q() * q() * 3.6;
+    // (the chip is ragged, and never quite round)
+    c.fillStyle = 'rgba(226,214,190,0.34)';
+    c.beginPath();
+    const a0 = q() * TAU;
+    for (let k = 0; k < 7; k++) {
+      const rr = s * (1.2 + q() * 1.1);
+      c.lineTo(px + Math.cos(a0 + (k / 7) * TAU) * rr, py + Math.sin(a0 + (k / 7) * TAU) * rr * 0.85);
+    }
+    c.fill();
+    c.fillStyle = 'rgba(58,46,36,0.72)';
+    c.beginPath();
+    c.ellipse(px, py - s * 0.1, s * 0.72, s * 0.6, a0, 0, TAU);
+    c.fill();
+  }
+}
+
+// Everything that has happened to a wall since it was built. Drawn after its
+// colour and material, before its windows.
+function ageWall(c, x, top, w, H, fh, floors, seed, style, { dado = true } = {}) {
+  const q = rng(seed * 131 + 7);
+  // broad, soft variation: damp low down, bleaching high up, a flat or two
+  // redone in what paint there was
+  for (let i = 0; i < 5; i++) {
+    const gx = x + q() * w;
+    const gy = top + q() * H;
+    const gr = 90 + q() * 170;
+    const g = c.createRadialGradient(gx, gy, 0, gx, gy, gr);
+    const warm = q() < 0.5;
+    g.addColorStop(0, warm ? 'rgba(255,240,212,0.16)' : 'rgba(70,56,46,0.15)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = warm ? g : g;
+    c.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+  }
+  // the parapet's run-off
+  for (let i = 0; i < w / 46; i++) stain(c, x + q() * w, top, 8 + q() * 26, 90 + q() * 240, 0.16, q);
+  // a course of render at each floor: a lip, and its shadow
+  for (let f = 1; f <= floors; f++) {
+    const sy = -f * fh;
+    const g = c.createLinearGradient(0, sy, 0, sy + 26);
+    g.addColorStop(0, 'rgba(30,22,16,0.34)');
+    g.addColorStop(1, 'rgba(30,22,16,0)');
+    c.fillStyle = g;
+    c.fillRect(x, sy, w, 26);
+    c.fillStyle = 'rgba(214,202,178,0.5)';
+    c.fillRect(x, sy - 9, w, 9);
+    c.fillStyle = 'rgba(255,250,235,0.4)';
+    c.fillRect(x, sy - 9, w, 1.6);
+    c.fillStyle = 'rgba(40,30,22,0.35)';
+    c.fillRect(x, sy - 1.2, w, 1.6);
+    for (let i = 0; i < w / 120; i++) stain(c, x + q() * w, sy + 1, 5 + q() * 12, 30 + q() * 60, 0.18, q);
+  }
+  // the ground floor painted to shoulder height once, and worn since
+  if (dado && style.dado) {
+    const dh = 96 + q() * 26;
+    c.save();
+    c.beginPath();
+    c.moveTo(x, 0);
+    c.lineTo(x, -dh);
+    for (let i = 0; i <= 30; i++) c.lineTo(x + (w * i) / 30, -dh + (q() - 0.5) * 2.4);
+    c.lineTo(x + w, 0);
+    c.clip();
+    c.globalAlpha = 0.42;
+    c.fillStyle = style.dado;
+    c.fillRect(x, -dh - 4, w, dh + 4);
+    c.globalAlpha = 1;
+    // rubbed through where people pass and lean
+    for (let i = 0; i < w / 34; i++) {
+      c.fillStyle = `rgba(222,208,182,${0.05 + q() * 0.12})`;
+      c.beginPath();
+      c.ellipse(x + q() * w, -10 - q() * dh, 6 + q() * 34, 3 + q() * 12, 0, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+    c.fillStyle = 'rgba(40,30,24,0.25)';
+    c.fillRect(x, -dh - 0.8, w, 1.6);
+  }
+  // where the render has come away
+  const n = Math.round(w / 210 + q() * 1.6);
+  for (let i = 0; i < n; i++) bare(c, x + q() * w, -q() * Math.min(H, fh * 2.2), 16 + q() * 36, 12 + q() * 26, q);
+  // cracks: fine, branching, following the block-work
+  c.lineJoin = 'round';
+  for (let i = 0; i < Math.max(2, w / 150); i++) {
+    let px = x + q() * w;
+    let py = -q() * Math.min(H, fh * 2.4);
+    const pts = [[px, py]];
+    for (let k = 0; k < 7 + q() * 8; k++) {
+      px += (q() - 0.42) * 17;
+      py += 5 + q() * 15;
+      pts.push([px, py]);
+    }
+    const line = (dx) => {
+      c.beginPath();
+      pts.forEach((p, k) => (k ? c.lineTo(p[0] + dx, p[1]) : c.moveTo(p[0] + dx, p[1])));
+      c.stroke();
+    };
+    c.strokeStyle = 'rgba(255,248,230,0.22)';
+    c.lineWidth = 1;
+    line(1.1);
+    c.strokeStyle = 'rgba(38,28,22,0.55)';
+    c.lineWidth = 0.9;
+    line(0);
+  }
+}
+
+// The services that grew over a wall: a downpipe, the wiring stapled along
+// it, a meter box. After the windows. `free` are the bays without a door.
+function services(c, x, w, fh, floors, cols, seed, doorCols) {
+  const q = rng(seed * 71 + 3);
+  // wiring, under the first floor, slack between its staples
+  if (q() < 0.8) {
+    const wy = -fh + 18;
+    for (let n = 0; n < 2 + Math.floor(q() * 2); n++) {
+      c.strokeStyle = ['#1d1916', '#2b2622', '#4b443c'][n];
+      c.lineWidth = 1.4;
+      c.beginPath();
+      let px = x;
+      c.moveTo(px, wy + n * 2.5);
+      while (px < x + w) {
+        const nx = Math.min(x + w, px + 34 + q() * 40);
+        c.quadraticCurveTo((px + nx) / 2, wy + n * 2.5 + 3 + q() * 7, nx, wy + n * 2.5);
+        px = nx;
+      }
+      c.stroke();
+    }
+  }
+  // a downpipe between two bays
+  if (cols > 2 && q() < 0.7) {
+    const px = x + (w * (1 + Math.floor(q() * (cols - 1)))) / cols;
+    const top = -floors * fh;
+    c.fillStyle = 'rgba(24,16,12,0.28)';
+    c.fillRect(px + 4, top, 6, -top);
+    const g = c.createLinearGradient(px - 4, 0, px + 4, 0);
+    g.addColorStop(0, '#b0a690');
+    g.addColorStop(0.35, '#cfc5ae');
+    g.addColorStop(1, '#7a705f');
+    c.fillStyle = g;
+    c.fillRect(px - 3.6, top, 7.2, -top - (q() < 0.4 ? 40 + q() * 60 : 6));
+    c.fillStyle = 'rgba(50,40,32,0.6)';
+    for (let yy = -40; yy > top; yy -= 92) c.fillRect(px - 5.5, yy, 11, 3);
+  }
+  // the meter boxes by a door, and a wire down to them
+  for (const k of doorCols.keys()) {
+    const mx = x + ((k + 0.5) * w) / cols + 58;
+    if (mx > x + w - 20 || q() < 0.35) continue;
+    c.strokeStyle = '#1d1916';
+    c.lineWidth = 1.3;
+    c.beginPath();
+    c.moveTo(mx + 7, -fh + 20);
+    c.quadraticCurveTo(mx + 3, -190, mx + 7, -158);
+    c.stroke();
+    c.fillStyle = 'rgba(20,14,10,0.3)';
+    c.fillRect(mx + 3, -154, 15, 24);
+    c.fillStyle = '#8f8f86';
+    c.fillRect(mx, -158, 15, 24);
+    c.fillStyle = 'rgba(255,255,255,0.25)';
+    c.fillRect(mx, -158, 15, 1.5);
+    c.fillStyle = '#2a2c2c';
+    c.fillRect(mx + 3, -153, 9, 7);
+    // a scrap of an old notice under it
+    if (q() < 0.6) {
+      c.save();
+      c.translate(mx + 4, -118);
+      c.rotate((q() - 0.5) * 0.14);
+      c.fillStyle = 'rgba(226,216,192,0.75)';
+      c.beginPath();
+      c.moveTo(-9, -12);
+      c.lineTo(11, -12);
+      c.lineTo(10, 9);
+      c.lineTo(2, 5);
+      c.lineTo(-9, 13);
+      c.fill();
+      c.fillStyle = 'rgba(60,50,44,0.5)';
+      for (let i = 0; i < 4; i++) c.fillRect(-6, -8 + i * 4, 10 - (i % 2) * 4, 1.2);
+      c.restore();
+    }
+  }
+}
+
+// ---------------------------------------------------------- the street --
+// One tile of street, 1800 long, seen a little from above: the pavement in
+// front of the doors, its kerb, and the road coming towards us, bigger and
+// darker as it comes.
+const STREETS = new Map();
+const TILE = 1800;
+const DEEP = 210;
+const PAVE = 19; // how far the pavement comes forward
+const KERB = 9;
+function streetTile(color, pave) {
+  const q8 = (h) => rgbOf(h).map((v) => Math.round(v / 6) * 6);
+  const key = `${q8(color)}|${q8(pave)}`;
+  let cv = STREETS.get(key);
+  if (cv) return cv;
+  const k = 1.3;
+  cv = document.createElement('canvas');
+  cv.width = Math.ceil(TILE * k);
+  cv.height = Math.ceil((DEEP + 6) * k);
+  const c = cv.getContext('2d');
+  c.setTransform(k, 0, 0, k, 0, 6 * k);
+  const base = `rgb(${q8(color)})`;
+  const slab = `rgb(${q8(pave)})`;
+  const r = rng(4711);
+  // (drawn three times across, so what crosses the seam meets itself)
+  const wrap = (x, half, fn) => {
+    for (const o of [0, -TILE, TILE]) if (x + o + half > 0 && x + o - half < TILE) {
+      c.save();
+      c.translate(x + o, 0);
+      fn();
+      c.restore();
+    }
+  };
+  const road0 = PAVE + KERB;
+  // --- the road: packed dust over old asphalt
+  c.fillStyle = base;
+  c.fillRect(0, 0, TILE, DEEP);
+  const deep = c.createLinearGradient(0, road0, 0, DEEP);
+  deep.addColorStop(0, 'rgba(255,240,212,0.17)');
+  deep.addColorStop(0.16, 'rgba(255,240,212,0.06)');
+  deep.addColorStop(0.45, 'rgba(20,15,14,0.1)');
+  deep.addColorStop(1, 'rgba(16,12,12,0.55)');
+  c.fillStyle = deep;
+  c.fillRect(0, road0, TILE, DEEP);
+  const P = (y) => 0.35 + (y - road0) / 95; // how big a thing is at y
+  // where dust lies and where it's been driven off
+  for (let i = 0; i < 90; i++) {
+    const y = road0 + 4 + r() * r() * 130;
+    const s = P(y);
+    const light = r() < 0.5;
+    const rw = (50 + r() * 150) * s;
+    const rh = (3 + r() * 7) * s;
+    const x = r() * TILE;
+    const a = 0.05 + r() * 0.07;
+    wrap(x, rw, () => {
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, light ? `rgba(232,214,182,${a * 1.6})` : `rgba(28,22,20,${a * 1.8})`);
+      g.addColorStop(0.6, light ? `rgba(232,214,182,${a * 0.8})` : `rgba(28,22,20,${a})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.translate(0, y);
+      c.scale(rw, rh);
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(0, 0, 1, 0, TAU);
+      c.fill();
+    });
+  }
+  // wheel tracks, long and very slightly wandering
+  for (const [y0, a] of [[road0 + 22, 0.1], [road0 + 31, 0.09], [road0 + 58, 0.13], [road0 + 73, 0.12]]) {
+    const th = 3.4 * P(y0);
+    c.fillStyle = `rgba(30,23,20,${a})`;
+    c.beginPath();
+    for (let i = 0; i <= 60; i++) c.lineTo((TILE * i) / 60, y0 + Math.sin((i / 60) * TAU * 2 + y0) * 2.2);
+    for (let i = 60; i >= 0; i--) c.lineTo((TILE * i) / 60, y0 + th + Math.sin((i / 60) * TAU * 2 + y0) * 2.2);
+    c.fill();
+    c.fillStyle = `rgba(240,224,194,${a * 0.6})`;
+    c.fillRect(0, y0 + th + 1.5, TILE, 1.4);
+  }
+  // a trench dug and filled in: darker, its edges proud
+  for (let i = 0; i < 4; i++) {
+    const x = r() * TILE;
+    const y = road0 + 10 + r() * 48;
+    const s = P(y);
+    const pw = (70 + r() * 110) * s;
+    const ph = (9 + r() * 12) * s;
+    const sk = 14 * s;
+    wrap(x, pw + sk, () => {
+      c.beginPath();
+      c.moveTo(-pw / 2 + sk, y);
+      c.lineTo(pw / 2 + sk, y + 0.8);
+      c.lineTo(pw / 2 - sk, y + ph);
+      c.lineTo(-pw / 2 - sk, y + ph - 0.8);
+      c.closePath();
+      c.fillStyle = 'rgba(34,29,28,0.24)';
+      c.fill();
+      c.strokeStyle = 'rgba(20,16,14,0.28)';
+      c.lineWidth = 1.2;
+      c.stroke();
+      c.strokeStyle = 'rgba(245,232,205,0.16)';
+      c.beginPath();
+      c.moveTo(-pw / 2 - sk, y + ph + 1);
+      c.lineTo(pw / 2 - sk, y + ph + 1.8);
+      c.stroke();
+    });
+  }
+  // potholes, dust settled in the bottom of them
+  for (let i = 0; i < 6; i++) {
+    const x = r() * TILE;
+    const y = road0 + 14 + r() * 70;
+    const s = P(y);
+    const rw = (16 + r() * 26) * s;
+    const rh = rw * 0.24;
+    wrap(x, rw * 1.3, () => {
+      const blob = (k, dy) => {
+        c.beginPath();
+        for (let j = 0; j <= 40; j++) {
+          const a = (j / 40) * TAU;
+          const kk = k * (0.9 + 0.09 * Math.sin(a * 3 + i * 3) + 0.05 * Math.sin(a * 7 + i));
+          c.lineTo(Math.cos(a) * rw * kk, y + dy + Math.sin(a) * rh * kk);
+        }
+        c.closePath();
+        c.fill();
+      };
+      c.fillStyle = 'rgba(245,230,200,0.12)';
+      blob(1.1, 1.1);
+      c.fillStyle = 'rgba(26,20,18,0.34)';
+      blob(1, 0);
+      c.fillStyle = 'rgba(150,134,112,0.42)';
+      blob(0.84, rh * 0.2);
+    });
+  }
+  // cracks lie along the road, foreshortened
+  for (let i = 0; i < 22; i++) {
+    const x = r() * TILE;
+    let y = road0 + 6 + r() * r() * 100;
+    const s = P(y);
+    const pts = [[0, y]];
+    let px = 0;
+    for (let j = 0; j < 5 + r() * 6; j++) {
+      px += (7 + r() * 17) * s;
+      y += (r() - 0.5) * 7 * s;
+      pts.push([px, y]);
+    }
+    const arm = [Math.floor(pts.length / 2), 10 * s, 7 * s];
+    wrap(x, px, () => {
+      for (const [dy, st] of [[0.9, 'rgba(250,236,208,0.16)'], [0, 'rgba(24,18,16,0.5)']]) {
+        c.strokeStyle = st;
+        c.lineWidth = 0.7 + 0.5 * s;
+        c.beginPath();
+        pts.forEach((p, j) => (j ? c.lineTo(p[0], p[1] + dy) : c.moveTo(p[0], p[1] + dy)));
+        c.moveTo(pts[arm[0]][0], pts[arm[0]][1] + dy);
+        c.lineTo(pts[arm[0]][0] + arm[1], pts[arm[0]][1] + arm[2] + dy);
+        c.stroke();
+      }
+    });
+  }
+  // grit: fine flecks lying flat, never a pattern
+  for (let i = 0; i < 2600; i++) {
+    const y = road0 + r() * r() * 140;
+    const s = P(y);
+    c.fillStyle = r() < 0.55 ? `rgba(240,226,198,${0.06 + r() * 0.12})` : `rgba(20,16,14,${0.08 + r() * 0.14})`;
+    c.fillRect(r() * TILE, y, (1 + r() * 2.4) * s, 0.9 * s);
+  }
+  // the drift of dust and rubble along the kerb
+  const drift = c.createLinearGradient(0, road0, 0, road0 + 13);
+  drift.addColorStop(0, 'rgba(228,208,174,0.5)');
+  drift.addColorStop(1, 'rgba(228,208,174,0)');
+  c.fillStyle = drift;
+  c.beginPath();
+  c.moveTo(0, road0);
+  for (let i = 0; i <= 90; i++) c.lineTo((TILE * i) / 90, road0 + 5 + 3.5 * Math.sin((i / 90) * TAU * 7) + 2.6 * Math.sin((i / 90) * TAU * 17 + 1));
+  c.lineTo(TILE, road0);
+  c.fill();
+  // stones: a lit top, a dark foot, bigger nearer
+  for (let i = 0; i < 150; i++) {
+    const near = r() < 0.55;
+    const y = near ? road0 + 1 + r() * 9 : road0 + 6 + r() * r() * 120;
+    const s = P(y) * (0.7 + r() * r() * 2);
+    const sw = 2.2 * s;
+    const x = r() * TILE;
+    const t = 0.8 + r() * 0.35;
+    wrap(x, sw * 2, () => {
+      c.fillStyle = 'rgba(16,12,10,0.35)';
+      c.beginPath();
+      c.ellipse(sw * 0.5, y + sw * 0.35, sw * 1.3, sw * 0.4, 0, 0, TAU);
+      c.fill();
+      c.fillStyle = css([158 * t, 146 * t, 126 * t]);
+      c.beginPath();
+      c.moveTo(-sw, y + sw * 0.3);
+      c.lineTo(-sw * 0.6, y - sw * 0.6);
+      c.lineTo(sw * 0.3, y - sw * 0.75);
+      c.lineTo(sw, y - sw * 0.1);
+      c.lineTo(sw * 0.8, y + sw * 0.35);
+      c.fill();
+      c.fillStyle = 'rgba(255,246,224,0.35)';
+      c.beginPath();
+      c.moveTo(-sw * 0.6, y - sw * 0.6);
+      c.lineTo(sw * 0.3, y - sw * 0.75);
+      c.lineTo(sw * 0.1, y - sw * 0.25);
+      c.fill();
+    });
+  }
+  // a few things dropped: paper, a leaf, a flattened tin
+  for (let i = 0; i < 16; i++) {
+    const x = r() * TILE;
+    const y = road0 + 3 + r() * 50;
+    const s = P(y);
+    const col = ['rgba(222,214,196,0.8)', 'rgba(150,120,70,0.8)', 'rgba(120,132,136,0.8)', 'rgba(130,70,54,0.7)'][Math.floor(r() * 4)];
+    const rot = (r() - 0.5) * 0.5;
+    wrap(x, 14, () => {
+      c.translate(0, y);
+      c.transform(1, 0, rot, 0.45, 0, 0);
+      c.fillStyle = 'rgba(16,12,10,0.3)';
+      c.fillRect(-4 * s + 1.5, -3 * s + 2, 9 * s, 7 * s);
+      c.fillStyle = col;
+      c.fillRect(-4 * s, -3 * s, 9 * s, 7 * s);
+    });
+  }
+  // --- the pavement: slabs laid by different councils
+  c.fillStyle = slab;
+  c.fillRect(0, -6, TILE, PAVE + 6);
+  const sk = 13; // the joints run back obliquely, as every depth here does
+  let x = 0;
+  const cuts = [];
+  while (x < TILE - 40) {
+    cuts.push(x);
+    x += 50 + r() * 14;
+  }
+  cuts.push(TILE);
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const [a, b] = [cuts[i], cuts[i + 1]];
+    const t = r();
+    wrap(a, b - a + sk, () => {
+      const ww = b - a;
+      c.beginPath();
+      c.moveTo(sk, -5);
+      c.lineTo(ww + sk, -5);
+      c.lineTo(ww, PAVE);
+      c.lineTo(0, PAVE);
+      c.closePath();
+      c.fillStyle = t < 0.5 ? `rgba(40,30,22,${0.12 - t * 0.2})` : `rgba(255,244,220,${(t - 0.5) * 0.28})`;
+      c.fill();
+      c.strokeStyle = 'rgba(38,28,22,0.5)';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(sk, -5);
+      c.lineTo(0, PAVE);
+      c.moveTo(sk * 0.46, 7.5);
+      c.lineTo(ww + sk * 0.46, 7.5);
+      c.stroke();
+      c.strokeStyle = 'rgba(255,246,224,0.2)';
+      c.beginPath();
+      c.moveTo(sk + 1.2, -5);
+      c.lineTo(1.2, PAVE);
+      c.moveTo(sk * 0.46, 8.7);
+      c.lineTo(ww + sk * 0.46, 8.7);
+      c.stroke();
+    });
+    // broken corners, a slab gone and the sand showing, weeds in the joints
+    const u = r();
+    if (u < 0.13) wrap(a, 60, () => {
+      c.fillStyle = 'rgba(152,128,96,0.75)';
+      c.beginPath();
+      c.moveTo(sk + 6, -2);
+      c.lineTo(sk + 40, -1);
+      c.lineTo(34, 7);
+      c.lineTo(20, 5.5);
+      c.lineTo(6, 8);
+      c.fill();
+      c.fillStyle = 'rgba(30,22,16,0.4)';
+      c.fillRect(sk + 6, -2, 34, 1.4);
+    });
+    else if (u < 0.32) wrap(a, 20, () => {
+      c.strokeStyle = '#6c7a44';
+      c.lineWidth = 1.2;
+      for (let j = 0; j < 6; j++) {
+        c.beginPath();
+        c.moveTo(3, 13);
+        c.quadraticCurveTo(3 + (j - 3) * 1.6, 7, 3 + (j - 2.6) * 3.4, 3 + (j % 3) * 2);
+        c.stroke();
+      }
+    });
+  }
+  // the dark where the wall comes down to it
+  const ao = c.createLinearGradient(0, -6, 0, 8);
+  ao.addColorStop(0, 'rgba(20,14,10,0.55)');
+  ao.addColorStop(1, 'rgba(20,14,10,0)');
+  c.fillStyle = ao;
+  c.fillRect(0, -6, TILE, 14);
+  // the kerb: stones with a lit arris, black and white once
+  const kb = [];
+  for (let kx = 0; kx < TILE; kx += 60) kb.push(kx);
+  kb.forEach((kx, i) => {
+    const old = r();
+    c.fillStyle = slab;
+    c.fillRect(kx, PAVE, 60, KERB);
+    c.fillStyle = i % 2 ? `rgba(240,234,218,${0.16 + old * 0.24})` : `rgba(24,22,22,${0.1 + old * 0.22})`;
+    c.fillRect(kx, PAVE, 60, KERB);
+    c.fillStyle = 'rgba(255,248,228,0.5)';
+    c.fillRect(kx + 0.8, PAVE, 58.4, 1.4);
+    c.fillStyle = 'rgba(20,14,10,0.5)';
+    c.fillRect(kx, PAVE, 1.2, KERB);
+    if (old < 0.2) {
+      // knocked about by a wheel
+      c.fillStyle = 'rgba(120,106,88,0.9)';
+      c.beginPath();
+      c.moveTo(kx + 12, PAVE);
+      c.lineTo(kx + 34, PAVE);
+      c.lineTo(kx + 27, PAVE + 5);
+      c.lineTo(kx + 17, PAVE + 4);
+      c.fill();
+    }
+  });
+  const foot = c.createLinearGradient(0, PAVE + 3, 0, PAVE + KERB + 5);
+  foot.addColorStop(0, 'rgba(16,11,8,0)');
+  foot.addColorStop(0.62, 'rgba(16,11,8,0.5)');
+  foot.addColorStop(1, 'rgba(16,11,8,0)');
+  c.fillStyle = foot;
+  c.fillRect(0, PAVE + 3, TILE, KERB + 2);
+  if (STREETS.size > 10) STREETS.delete(STREETS.keys().next().value);
+  STREETS.set(key, cv);
+  return cv;
+}
+
+function drawStreet(R, x0, x1, { color = '#6e6559', pave = '#8a8072' } = {}) {
+  const half = (R.cam.view || 1300) / 2 + 200;
+  const a = Math.max(x0, R.cam.x - half);
+  const b = Math.min(x1, R.cam.x + half);
+  if (b <= a) return;
+  const cv = streetTile(color, pave);
+  R.paint((c) => {
+    c.save();
+    c.beginPath();
+    c.rect(a, -6, b - a, DEEP + 400);
+    c.clip();
+    for (let x = Math.floor(a / TILE) * TILE; x < b; x += TILE) c.drawImage(cv, x, -6, TILE + 0.6, DEEP + 6);
+    c.fillStyle = tone(color, 0.42);
+    c.fillRect(a, DEEP - 0.5, b - a, 400);
+    c.restore();
+  });
+}
+
+// ------------------------------------------------------------- an alley --
+// A street running away from us between two blocks: façades going back on
+// either side with their own windows, doors, balconies and washing, one side
+// in the sun and one out of it, paler and paler to the end.
+function alley(c, x0, x1, { seed = 1, lit = '#c9b89a', shade: shd = '#8b8072', ground = '#a3947c', haze = '#d9cbb0', sky = null, vy = -92, height = 640, hole = '#2b241f', end = 'open', wash = true, sunSide = 1 } = {}) {
+  const xc = (x0 + x1) / 2;
+  const W = x1 - x0;
+  const q = rng(seed * 91 + 5);
+  const F = 0.13; // how small it is at the far end
+  const pz = (u) => u / (u + (1 - u) * F); // depth 0..1 to where it falls on screen
+  const S = (u) => lerp(1, F, pz(u));
+  // a point on a side wall: depth u, height h above the street
+  const wallAt = (s, u, h) => {
+    const k = S(u);
+    return [xc + s * (W / 2) * k, vy + (4 - vy) * k - h * k];
+  };
+  const quad = (a, b, d, e) => {
+    c.beginPath();
+    c.moveTo(...a);
+    c.lineTo(...b);
+    c.lineTo(...d);
+    c.lineTo(...e);
+    c.closePath();
+  };
+  c.save();
+  c.beginPath();
+  c.rect(x0, -height - 80, W, height + 90);
+  c.clip();
+  if (sky) {
+    c.fillStyle = sky;
+    c.fillRect(x0, -height - 80, W, height + 84);
+  }
+  // the ground, brighter with distance, a band of sun across it
+  const gg = c.createLinearGradient(0, 4, 0, vy);
+  gg.addColorStop(0, ground);
+  gg.addColorStop(1, haze);
+  c.fillStyle = gg;
+  quad([x0, 6], [x1, 6], [xc + (W / 2) * F, vy + (4 - vy) * F], [xc - (W / 2) * F, vy + (4 - vy) * F]);
+  c.fill();
+  for (let i = 0; i < 26; i++) {
+    const u = q() * 0.8;
+    const k = S(u);
+    const gx = xc + (q() - 0.5) * W * 0.8 * k;
+    const gy = vy + (4 - vy) * k;
+    c.fillStyle = q() < 0.5 ? 'rgba(60,46,34,0.16)' : 'rgba(255,240,208,0.16)';
+    c.beginPath();
+    c.ellipse(gx, gy, 30 * k * (0.5 + q()), 3.4 * k, 0, 0, TAU);
+    c.fill();
+  }
+  // the end of it
+  const ek = F;
+  const ew = (W / 2) * ek;
+  const ey = vy + (4 - vy) * ek;
+  if (end === 'house') {
+    c.fillStyle = blend(shd, haze, 0.55);
+    c.fillRect(xc - ew - 1, ey - 300 * ek, ew * 2 + 2, 300 * ek);
+    c.fillStyle = blend(hole, haze, 0.4);
+    for (let i = 0; i < 3; i++) for (let f = 0; f < 2; f++) c.fillRect(xc - ew * 0.75 + i * ew * 0.56, ey - 250 * ek + f * 110 * ek, ew * 0.3, 62 * ek);
+  }
+  // the buildings, farthest first
+  const rows = [0, 0.2, 0.42, 0.66, 0.86, 1];
+  for (let i = rows.length - 2; i >= 0; i--) {
+    for (const s of [-1, 1]) {
+      const u0 = rows[i] + (i ? 0.004 : 0);
+      const u1 = rows[i + 1];
+      const h = height * (i === 0 ? 1.15 : 0.5 + q() * 0.55);
+      const sunny = s === sunSide;
+      const far = Math.pow((i + 0.5) / (rows.length - 1), 1.3) * 0.74;
+      const tint = 0.92 + q() * 0.16;
+      const wall = blend(tone(sunny ? lit : shd, tint), haze, far);
+      const A = wallAt(s, u0, 0);
+      const B = wallAt(s, u1, 0);
+      const Cc = wallAt(s, u1, h);
+      const D = wallAt(s, u0, h);
+      const g = c.createLinearGradient(0, D[1], 0, A[1]);
+      g.addColorStop(0, blend(wall, sunny ? '#fff2d4' : haze, sunny ? 0.16 : 0.2));
+      g.addColorStop(0.6, wall);
+      g.addColorStop(1, blend(wall, '#2a201a', 0.28 * (1 - far)));
+      c.fillStyle = g;
+      quad(A, B, Cc, D);
+      c.fill();
+      // the end wall we'd see above its neighbour, and the parapet's edge
+      c.strokeStyle = `rgba(255,244,218,${0.35 * (1 - far)})`;
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(...D);
+      c.lineTo(...Cc);
+      c.stroke();
+      c.strokeStyle = `rgba(30,22,16,${0.35 * (1 - far)})`;
+      c.beginPath();
+      c.moveTo(...A);
+      c.lineTo(...D);
+      c.stroke();
+      // the slabs, and windows between them
+      const dark = blend(hole, haze, far * 0.85);
+      const cols = i === 0 ? 3 : 2;
+      for (let f = 0; f * 224 + 224 < h + 90; f++) {
+        const l0 = wallAt(s, u0, f * 224 + 224);
+        const l1 = wallAt(s, u1, f * 224 + 224);
+        c.strokeStyle = `rgba(40,30,22,${0.3 * (1 - far)})`;
+        c.lineWidth = 2.4 * S(u0);
+        c.beginPath();
+        c.moveTo(...l0);
+        c.lineTo(...l1);
+        c.stroke();
+        for (let j = 0; j < cols; j++) {
+          const m = (j + 0.5) / cols;
+          // (evenly spaced along the wall, so closing up with distance)
+          const du = (u1 - u0) / cols;
+          const a = u0 + du * (m * cols - 0.5) + du * 0.27;
+          const b = a + du * 0.46;
+          const door = f === 0 && q() < 0.45;
+          const lo = f * 224 + (door ? 0 : 86);
+          const hi = f * 224 + (door ? 205 : 198);
+          if (hi > h - 14) continue;
+          const wq = [wallAt(s, a, lo), wallAt(s, b, lo), wallAt(s, b, hi), wallAt(s, a, hi)];
+          c.fillStyle = dark;
+          quad(...wq);
+          c.fill();
+          const kd = q();
+          if (kd < 0.45) {
+            // a shutter part down, or a painted door
+            const mid = door ? lo : lerp(hi, lo, 0.35 + q() * 0.5);
+            c.fillStyle = blend(['#8f7f66', '#6d7f78', '#66798a', '#9a6a52'][Math.floor(q() * 4)], haze, 0.1 + far * 0.8);
+            quad(wallAt(s, a, mid), wallAt(s, b, mid), wq[2], wq[3]);
+            c.fill();
+          }
+          // the reveal that catches the light, and the sill
+          c.strokeStyle = `rgba(255,244,218,${(sunny ? 0.45 : 0.2) * (1 - far)})`;
+          c.lineWidth = Math.max(0.6, 2.4 * S(a));
+          c.beginPath();
+          c.moveTo(...wq[1]);
+          c.lineTo(...wq[2]);
+          c.moveTo(...wq[0]);
+          c.lineTo(...wq[1]);
+          c.stroke();
+          // a balcony: a slab standing out over the street, and its rail
+          if (f > 0 && q() < 0.34 && i < 3) {
+            const out = 46;
+            const a2 = a - du * 0.1;
+            const b2 = b + du * 0.1;
+            const shift = (p, u) => [p[0] - s * out * S(u), p[1]];
+            const n0 = wallAt(s, a2, lo - 74);
+            const n1 = wallAt(s, b2, lo - 74);
+            const m0 = shift(n0, a2);
+            const m1 = shift(n1, b2);
+            c.fillStyle = blend(shd, haze, far);
+            quad(n0, n1, m1, m0);
+            c.fill();
+            c.fillStyle = blend('#3a3029', haze, far * 0.9);
+            quad(m0, m1, [m1[0], m1[1] + 9 * S(b2)], [m0[0], m0[1] + 9 * S(a2)]);
+            c.fill();
+            quad(m0, n0, [n0[0], n0[1] + 9 * S(a2)], [m0[0], m0[1] + 9 * S(a2)]);
+            c.fill();
+            c.strokeStyle = blend('#2f2824', haze, far * 0.9);
+            c.lineWidth = Math.max(0.6, 1.8 * S(a2));
+            const rail = 88;
+            c.beginPath();
+            c.moveTo(n0[0], n0[1] - rail * S(a2));
+            c.lineTo(m0[0], m0[1] - rail * S(a2));
+            c.lineTo(m1[0], m1[1] - rail * S(b2));
+            for (let z = 0; z <= 5; z++) {
+              const p = [lerp(m0[0], n0[0], z / 5), m0[1]];
+              c.moveTo(p[0], p[1]);
+              c.lineTo(p[0], p[1] - rail * S(a2));
+              const uu = lerp(a2, b2, z / 5);
+              const pp = shift(wallAt(s, uu, lo - 74), uu);
+              c.moveTo(...pp);
+              c.lineTo(pp[0], pp[1] - rail * S(uu));
+            }
+            c.stroke();
+          }
+        }
+      }
+      // the dark along its foot
+      c.strokeStyle = `rgba(24,16,12,${0.4 * (1 - far)})`;
+      c.lineWidth = 7 * S(u0);
+      c.beginPath();
+      c.moveTo(...A);
+      c.lineTo(...B);
+      c.stroke();
+    }
+    // washing across, between this pair and the next
+    if (wash && i > 0 && i < 4) {
+      const u = rows[i];
+      const h = 300 + q() * 90;
+      const a = wallAt(-1, u, h);
+      const b = wallAt(1, u, h - 20);
+      const k = S(u);
+      const sag = 26 * k;
+      const far = (i / 5) * 0.75;
+      c.strokeStyle = blend('#2a2420', haze, far);
+      c.lineWidth = Math.max(0.5, 1.4 * k);
+      c.beginPath();
+      c.moveTo(...a);
+      c.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag * 2, ...b);
+      c.stroke();
+      for (let z = 1; z < 8; z++) {
+        if (q() < 0.3) continue;
+        const m = z / 8;
+        const px = lerp(a[0], b[0], m);
+        const py = lerp(a[1], b[1], m) + sag * 4 * m * (1 - m);
+        c.fillStyle = blend(['#e2dac8', '#a3563f', '#6b8294', '#c8b68f', '#7d8a68'][Math.floor(q() * 5)], haze, far);
+        c.fillRect(px - 13 * k, py, 26 * k, (34 + q() * 32) * k);
+      }
+    }
+  }
+  // the air between: dust hanging where the sun comes down the street
+  const air = c.createRadialGradient(xc, ey - 30, 0, xc, ey - 30, W * 0.42);
+  air.addColorStop(0, blend(haze, '#fff6e0', 0.35).replace(',1)', ',0.3)'));
+  air.addColorStop(1, blend(haze, haze, 0).replace(',1)', ',0)'));
+  c.fillStyle = air;
+  c.fillRect(x0, -height - 80, W, height + 90);
+  // and the two near corners holding it all in
+  for (const s of [-1, 1]) {
+    const cx = s < 0 ? x0 : x1;
+    const g = c.createLinearGradient(cx, 0, cx - s * 46, 0);
+    g.addColorStop(0, 'rgba(24,16,12,0.4)');
+    g.addColorStop(1, 'rgba(24,16,12,0)');
+    c.fillStyle = g;
+    c.fillRect(Math.min(cx, cx - s * 46), -height - 80, 46, height + 90);
+  }
+  c.restore();
+}
+
+// ------------------------------------------------------- the town behind --
+// Blocks a street or two back, seen over low roofs and through gaps: one
+// lit side, one shaded, windows, tanks and dishes on the roofs, all of it
+// sunk in the day's haze by `far` (0 near, 1 gone).
+function townBehind(R, { depth = 0.6, y = 0, wall = '#9c907d', haze = '#d0c4ae', far = 0.45, seed = 3, x0 = -3000, x1 = 14000, lo = 170, hi = 400 } = {}) {
+  R.layer(depth);
+  const half = (R.cam.view || 1300) / 2 + 260;
+  const cx = R.cam.x * depth;
+  R.paint((c) => {
+    const face = blend(wall, haze, far);
+    const side = blend(tone(wall, 0.66), haze, far);
+    const dark = blend(tone(wall, 0.3), haze, far);
+    const sill = blend(tone(wall, 1.18), haze, far * 0.8);
+    let x = x0;
+    let i = 0;
+    while (x < x1) {
+      const q = rng(seed * 401 + i * 29 + 3);
+      const w = 150 + q() * 190;
+      const h = lo + q() * (hi - lo);
+      const gap = q() < 0.25 ? 20 + q() * 90 : 0;
+      i++;
+      if (x + w + 60 < cx - half || x > cx + half) {
+        x += w + gap;
+        continue;
+      }
+      const sw = 34 + q() * 30;
+      c.fillStyle = side;
+      c.beginPath();
+      c.moveTo(x + w, y + 60);
+      c.lineTo(x + w, y - h);
+      c.lineTo(x + w + sw, y - h - 14);
+      c.lineTo(x + w + sw, y + 60);
+      c.fill();
+      c.fillStyle = face;
+      const tear = q() < 0.22;
+      c.beginPath();
+      c.moveTo(x, y + 60);
+      c.lineTo(x, y - h);
+      if (tear) {
+        c.lineTo(x + w * 0.45, y - h);
+        c.lineTo(x + w * 0.55, y - h + 46);
+        c.lineTo(x + w * 0.7, y - h + 38);
+        c.lineTo(x + w * 0.8, y - h + 104);
+        c.lineTo(x + w, y - h + 96);
+      } else c.lineTo(x + w, y - h);
+      c.lineTo(x + w, y + 60);
+      c.fill();
+      c.fillStyle = sill;
+      if (!tear) c.fillRect(x - 3, y - h - 7, w + 6, 7);
+      // windows
+      const cols = Math.max(2, Math.round(w / 74));
+      for (let f = 0; f < Math.floor(h / 128); f++) {
+        for (let k = 0; k < cols; k++) {
+          const wx = x + ((k + 0.5) * w) / cols - 17;
+          const wy = y - h + 34 + f * 128 + (tear ? 90 : 0);
+          const z = q();
+          if (wy > y + 20) continue;
+          c.fillStyle = dark;
+          c.fillRect(wx, wy, 34, 54);
+          if (z < 0.4) {
+            c.fillStyle = side;
+            c.fillRect(wx, wy, 34, 54 * (0.35 + z));
+          }
+          c.fillStyle = sill;
+          c.fillRect(wx - 3, wy + 54, 40, 3);
+          c.fillRect(wx + 32, wy, 2, 54);
+        }
+      }
+      // on the roof
+      if (!tear) {
+        for (let k = 0; k < 2 + q() * 2; k++) {
+          const tx = x + 14 + q() * (w - 50);
+          const z = q();
+          c.fillStyle = dark;
+          if (z < 0.5) {
+            c.fillRect(tx + 3, y - h - 16, 3, 10);
+            c.fillRect(tx + 22, y - h - 16, 3, 10);
+            c.beginPath();
+            c.moveTo(tx, y - h - 14);
+            c.lineTo(tx, y - h - 40);
+            c.quadraticCurveTo(tx + 14, y - h - 47, tx + 28, y - h - 40);
+            c.lineTo(tx + 28, y - h - 14);
+            c.fill();
+          } else if (z < 0.8) {
+            c.beginPath();
+            c.ellipse(tx + 10, y - h - 24, 11, 12, -0.5, 0, TAU);
+            c.fill();
+            c.fillRect(tx + 9, y - h - 16, 3, 12);
+          } else {
+            c.fillRect(tx, y - h - 66, 2, 62);
+            c.fillRect(tx - 9, y - h - 60, 20, 1.6);
+            c.fillRect(tx - 6, y - h - 50, 14, 1.6);
+          }
+        }
+      }
+      x += w + gap;
+    }
+  });
+  R.layer(1);
+}
+
+// The same alley, kept: drawn once for its place and light, and laid in.
+const ALLEYS = new Map();
+function alleyImage(c, x0, x1, opts = {}) {
+  const key = `${x0}|${x1}|${JSON.stringify(opts)}`;
+  const H = (opts.height || 640) + 80;
+  let cv = ALLEYS.get(key);
+  if (!cv) {
+    const k = 1.2;
+    cv = document.createElement('canvas');
+    cv.width = Math.ceil((x1 - x0) * k);
+    cv.height = Math.ceil((H + 8) * k);
+    const cc = cv.getContext('2d');
+    cc.setTransform(k, 0, 0, k, -x0 * k, H * k);
+    alley(cc, x0, x1, opts);
+    if (ALLEYS.size > 14) ALLEYS.delete(ALLEYS.keys().next().value);
+    ALLEYS.set(key, cv);
+  }
+  c.drawImage(cv, x0, -H, x1 - x0, H + 8);
+}
+
+// An open lot where a building was: beaten earth going back to a low wall,
+// what's left of the floors, thistles.
+function lot(R, x0, x1, { color = '#a5967e', haze = '#d9cbb0', wall = '#94866f', seed = 1, back = -58 } = {}) {
+  R.paint((c) => {
+    const q = rng(seed * 61 + 9);
+    const w = x1 - x0;
+    // the wall at the back of it, broken down in places
+    c.fillStyle = blend(wall, haze, 0.28);
+    c.beginPath();
+    c.moveTo(x0, back + 6);
+    let x = x0;
+    while (x < x1) {
+      const h = 60 + q() * 46;
+      c.lineTo(x, back - h);
+      x += 24 + q() * 60;
+      c.lineTo(Math.min(x, x1), back - h + (q() - 0.5) * 8);
+    }
+    c.lineTo(x1, back + 6);
+    c.fill();
+    const g = c.createLinearGradient(0, back, 0, 4);
+    g.addColorStop(0, blend(color, haze, 0.4));
+    g.addColorStop(0.5, color);
+    g.addColorStop(1, tone(color, 0.8));
+    c.fillStyle = g;
+    c.fillRect(x0, back, w, -back + 6);
+    c.fillStyle = 'rgba(40,28,20,0.22)';
+    c.fillRect(x0, back, w, 4);
+    // rubble, the small far off and the large near
+    for (let i = 0; i < w / 4.5; i++) {
+      const u = q();
+      const y = lerp(back + 4, 2, u);
+      const s = (1.5 + q() * 6) * (0.35 + u);
+      const px = x0 + q() * w;
+      const t = 0.85 + q() * 0.4;
+      c.fillStyle = 'rgba(30,20,14,0.28)';
+      c.beginPath();
+      c.ellipse(px + s * 0.6, y + s * 0.3, s * 1.5, s * 0.4, 0, 0, TAU);
+      c.fill();
+      c.fillStyle = tone(color, t);
+      c.beginPath();
+      c.moveTo(px - s, y + s * 0.3);
+      c.lineTo(px - s * 0.7, y - s * 0.7);
+      c.lineTo(px + s * 0.4, y - s * 0.9);
+      c.lineTo(px + s * 1.1, y + s * 0.3);
+      c.fill();
+    }
+    c.lineWidth = 1.2;
+    for (let i = 0; i < w / 26; i++) {
+      const u = q();
+      const y = lerp(back + 6, 0, u);
+      const px = x0 + q() * w;
+      c.strokeStyle = blend('#7d8350', haze, 0.4 * (1 - u));
+      for (let j = 0; j < 5; j++) {
+        c.beginPath();
+        c.moveTo(px, y);
+        c.quadraticCurveTo(px + (j - 2) * 2, y - 8 * (0.5 + u), px + (j - 2) * 5 * (0.5 + u), y - (12 + q() * 12) * (0.4 + u));
+        c.stroke();
+      }
+    }
+  });
+}
+
+// A low wall of cement blocks, unrendered: each course a little out of true,
+// a cap of mortar along the top, the odd corner knocked off.
+const WALLS = new Map();
+function blockWall(c, x, w, h, color = '#a3967f') {
+  const key = `${Math.round(x)}|${w}|${h}|${color}`;
+  let cv = WALLS.get(key);
+  if (!cv) {
+    const k = 1.4;
+    cv = document.createElement('canvas');
+    cv.width = Math.ceil(w * k);
+    cv.height = Math.ceil((h + 8) * k);
+    const cc = cv.getContext('2d');
+    cc.setTransform(k, 0, 0, k, 0, (h + 6) * k);
+    const q = rng(Math.round(x) * 7 + 3);
+    // its top edge, uneven
+    cc.beginPath();
+    cc.moveTo(0, 0);
+    let px = 0;
+    while (px < w) {
+      const dy = q() < 0.16 ? 8 + q() * 9 : q() * 2.5;
+      cc.lineTo(px, -h + dy);
+      px = Math.min(w, px + 20 + q() * 44);
+      cc.lineTo(px, -h + dy);
+    }
+    cc.lineTo(w, 0);
+    cc.closePath();
+    cc.clip();
+    cc.fillStyle = tone(color, 0.62);
+    cc.fillRect(0, -h - 6, w, h + 8);
+    for (let yy = -20, row = 0; yy > -h - 22; yy -= 20, row++) {
+      for (let xx = row % 2 ? -20 : 0; xx < w; xx += 40) {
+        const t = 0.9 + q() * 0.2;
+        const d = (q() - 0.5) * 1.2;
+        cc.fillStyle = tone(color, t);
+        cc.fillRect(xx + 1, yy + 1 + d, 38, 18);
+        cc.fillStyle = 'rgba(255,248,228,0.2)';
+        cc.fillRect(xx + 1, yy + 1 + d, 38, 1.5);
+        cc.fillStyle = 'rgba(30,20,14,0.2)';
+        cc.fillRect(xx + 1, yy + 17 + d, 38, 2);
+        for (let i = 0; i < 5; i++) {
+          cc.fillStyle = q() < 0.5 ? 'rgba(40,28,20,0.12)' : 'rgba(255,246,226,0.12)';
+          cc.fillRect(xx + 2 + q() * 34, yy + 3 + q() * 13, 1 + q() * 4, 1 + q() * 2);
+        }
+        // mortar squeezed out and left
+        cc.fillStyle = tone(color, 1.08);
+        if (q() < 0.4) cc.fillRect(xx + q() * 26, yy + 19 + d, 6 + q() * 10, 2);
+      }
+    }
+    for (let i = 0; i < w / 60; i++) stain(cc, q() * w, -h, 8 + q() * 16, h * (0.4 + q() * 0.5), 0.2, q);
+    const g = cc.createLinearGradient(0, -h, 0, 0);
+    g.addColorStop(0, 'rgba(255,246,222,0.16)');
+    g.addColorStop(0.4, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(26,18,12,0.42)');
+    cc.fillStyle = g;
+    cc.fillRect(0, -h - 6, w, h + 8);
+    if (WALLS.size > 30) WALLS.clear();
+    WALLS.set(key, cv);
+  }
+  c.drawImage(cv, x, -h - 6, w, h + 8);
+}
+
+// Anything else worth drawing once: `draw(c)` in world units, within the box
+// [x, y, w, h], kept under `key`.
+const ONCE = new Map();
+function onceImage(c, key, [x, y, w, h], draw) {
+  let cv = ONCE.get(key);
+  if (!cv) {
+    const k = Math.min(1.3, 2000 / w, 2000 / h);
+    cv = document.createElement('canvas');
+    cv.width = Math.ceil(w * k);
+    cv.height = Math.ceil(h * k);
+    const cc = cv.getContext('2d');
+    cc.setTransform(k, 0, 0, k, -x * k, -y * k);
+    draw(cc);
+    if (ONCE.size > 40) ONCE.clear();
+    ONCE.set(key, cv);
+  }
+  c.drawImage(cv, x, y, w, h);
+}
+
+return { blend, finish, tinted, windowFrame, windowIn, spall, ageWall, services, drawStreet, alley, townBehind, alleyImage, lot, blockWall, onceImage };
+})();
+
 // ---- src/sets/interiors.js
 const __src_sets_interiors = (() => {
 // What is behind the windows. Every open window has a room in it, baked into
@@ -6059,6 +7502,7 @@ const __src_sets_interiors = (() => {
 // (light draws fire), and at dawn almost nothing.
 
 const { rng, clamp } = __src_engine_util;
+const { windowFrame } = __src_sets_architecture;
 const TAU = Math.PI * 2;
 
 // 'day' | 'dusk' | 'night' | 'dawn' | 'none', set when an act starts.
@@ -6246,6 +7690,8 @@ function interiors(R, open, seed, t) {
         person(c, px, floorY, o.tone, Math.sin(t * 1.3 + o.at) * 1.2, false);
         c.fillStyle = 'rgba(20,14,10,0.34)'; // (indoors, out of the sun)
         c.fillRect(x, y, w, h);
+        c.globalAlpha = 1;
+        if (o.joinery) windowFrame(c, o.rect, o.joinery);
         c.restore();
       });
       continue;
@@ -6274,6 +7720,13 @@ function interiors(R, open, seed, t) {
         c.globalCompositeOperation = 'destination-out'; // (their shape, cut out of the light)
         c.globalAlpha = 0.9;
         person(c, x + w * (o.dir > 0 ? 0.3 : 0.7) + sway, floorY + (lamp ? 0 : 34), o.tone, sway * 0.4, true);
+      }
+      if (o.joinery) {
+        // the window's own bars, black against it
+        c.globalCompositeOperation = 'destination-out';
+        c.globalAlpha = 0.8;
+        c.fillRect(x + w / 2 - 2.2, y + h * 0.26, 4.4, h);
+        c.fillRect(x, y + h * 0.26 - 1.8, w, 3.6);
       }
       c.restore();
     });
@@ -6883,9 +8336,10 @@ function seg(ctx, x0, y0, x1, y1, w, color) {
 }
 
 // A tapered limb: wide at the root, narrower at the end, rounded at both
-// joints, with the back of it in shade and a thin light edge at the front
-// (the figure faces +x in its own space).
-function taper(ctx, x0, y0, x1, y1, w0, w1, color, shadeK = 0.16) {
+// joints and turned like a cylinder: its back away from the light, a soft
+// band of it a little forward of the middle (the figure faces +x in its own
+// space). `back` and `front` fill it out between the joints: a calf, a thigh.
+function taper(ctx, x0, y0, x1, y1, w0, w1, color, shadeK = 0.16, { back = 0, front = 0 } = {}) {
   const dx = x1 - x0;
   const dy = y1 - y0;
   const len = Math.hypot(dx, dy) || 1;
@@ -6897,37 +8351,50 @@ function taper(ctx, x0, y0, x1, y1, w0, w1, color, shadeK = 0.16) {
   }
   const r0 = w0 / 2;
   const r1 = w1 / 2;
+  const a = Math.atan2(ny, nx);
+  const sweep = Math.sign(dx * ny - dy * nx) || 1; // which way round the caps go
+  const mx = x0 + dx * 0.38;
+  const my = y0 + dy * 0.38;
+  const rm = lerp(r0, r1, 0.38);
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(x0 + nx * r0, y0 + ny * r0);
+    ctx.quadraticCurveTo(mx + nx * (rm + back), my + ny * (rm + back), x1 + nx * r1, y1 + ny * r1);
+    ctx.arc(x1, y1, r1, a, a + Math.PI, sweep > 0);
+    ctx.quadraticCurveTo(mx - nx * (rm + front), my - ny * (rm + front), x0 - nx * r0, y0 - ny * r0);
+    ctx.arc(x0, y0, r0, a + Math.PI, a, sweep > 0);
+    ctx.closePath();
+  };
+  path();
   ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(x0 + nx * r0, y0 + ny * r0);
-  ctx.lineTo(x1 + nx * r1, y1 + ny * r1);
-  ctx.lineTo(x1 - nx * r1, y1 - ny * r1);
-  ctx.lineTo(x0 - nx * r0, y0 - ny * r0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(x0, y0, r0, 0, Math.PI * 2);
-  ctx.arc(x1, y1, r1, 0, Math.PI * 2);
   ctx.fill();
   if (shadeK <= 0) return;
-  // the back of the limb, turned from the light
-  ctx.fillStyle = `rgba(0,0,0,${shadeK})`;
-  ctx.beginPath();
-  ctx.moveTo(x0 + nx * r0, y0 + ny * r0);
-  ctx.lineTo(x1 + nx * r1, y1 + ny * r1);
-  ctx.lineTo(x1 + nx * r1 * 0.2, y1 + ny * r1 * 0.2);
-  ctx.lineTo(x0 + nx * r0 * 0.2, y0 + ny * r0 * 0.2);
-  ctx.closePath();
+  const k = shadeK / 0.16;
+  const rr = Math.max(r0, r1) + 1.5;
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const g = ctx.createLinearGradient(cx + nx * rr, cy + ny * rr, cx - nx * rr, cy - ny * rr);
+  g.addColorStop(0, `rgba(10,6,14,${0.36 * k})`);
+  g.addColorStop(0.4, `rgba(10,6,14,${0.1 * k})`);
+  g.addColorStop(0.66, `rgba(255,244,224,${0.1 * k})`);
+  g.addColorStop(1, `rgba(10,6,14,${0.1 * k})`);
+  ctx.fillStyle = g;
   ctx.fill();
-  // and the front edge catching it
-  ctx.fillStyle = `rgba(255,255,255,${shadeK * 0.35})`;
-  ctx.beginPath();
-  ctx.moveTo(x0 - nx * r0, y0 - ny * r0);
-  ctx.lineTo(x1 - nx * r1, y1 - ny * r1);
-  ctx.lineTo(x1 - nx * r1 * 0.6, y1 - ny * r1 * 0.6);
-  ctx.lineTo(x0 - nx * r0 * 0.6, y0 - ny * r0 * 0.6);
-  ctx.closePath();
-  ctx.fill();
+}
+
+// Creases in cloth: a dark line with a light one beside it.
+function crease(ctx, pts, a = 0.16, w = 1.1) {
+  for (const [o, st] of [[0.9, `rgba(255,246,228,${a * 0.6})`], [0, `rgba(12,8,14,${a})`]]) {
+    ctx.strokeStyle = st;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const [x0, y0, qx, qy, x1, y1] of pts) {
+      ctx.moveTo(x0 + o, y0 + o * 0.5);
+      ctx.quadraticCurveTo(qx + o, qy + o * 0.5, x1 + o, y1 + o * 0.5);
+    }
+    ctx.stroke();
+  }
 }
 
 class Person {
@@ -7123,48 +8590,103 @@ class Person {
     this.arm(ctx, j.shoulder, j.elbowF, j.handF, far(sleeveCol), o.skin, far(o.skin), false);
     this.leg(ctx, j.kneeF, j.footF, p.shinF, far(C.trousers), far(o.shoes), far(o.skin), true);
 
-    if (o.robe || longCoat) {
+    const skirted = o.robe || longCoat;
+    // (sitting or kneeling, the cloth is drawn over the thighs instead)
+    const hangs = skirted && Math.min(j.kneeN[1], j.kneeF[1]) > 22;
+    if (hangs) this.leg(ctx, j.kneeN, j.footN, p.shinN, C.trousers, o.shoes, o.skin, false);
+    if (skirted) {
       // a jalabiya or long coat: a skirt from the hip that follows the legs
       const kn = j.kneeN;
       const kf = j.kneeF;
       const fn = j.footN;
       const ff = j.footF;
-      const bottom = Math.max(fn[1], ff[1]) - (o.robe ? 7 : 16);
-      ctx.beginPath();
-      ctx.moveTo(-12, -4);
-      ctx.lineTo(12, -4);
-      ctx.lineTo(Math.max(kn[0], kf[0]) + 10, Math.max(kn[1], kf[1]));
-      ctx.lineTo(Math.max(fn[0], ff[0]) + 6, bottom);
-      ctx.lineTo(Math.min(fn[0], ff[0]) - 8, bottom + 2);
-      ctx.lineTo(Math.min(kn[0], kf[0]) - 12, Math.max(kn[1], kf[1]));
-      ctx.closePath();
-      ctx.fillStyle = longCoat ? C.layer : C.top;
+      const bottom = Math.max(fn[1], ff[1]) - (o.robe ? 6 : 15);
+      const kfx = Math.max(kn[0], kf[0]) + (hangs ? 11 : 10);
+      const kbx = Math.min(kn[0], kf[0]) - 12;
+      const ky = Math.max(kn[1], kf[1]);
+      const bfx = Math.max(fn[0], ff[0], hangs ? kfx - 14 : -99) + 8;
+      const bbx = Math.min(fn[0], ff[0]) - 9;
+      const col = longCoat ? C.layer : C.top;
+      const skirt = () => {
+        ctx.beginPath();
+        ctx.moveTo(-12, -6);
+        ctx.lineTo(12, -6);
+        if (hangs) {
+          ctx.quadraticCurveTo(Math.max(12.5, kfx * 0.72), ky * 0.35, kfx, ky);
+          ctx.quadraticCurveTo(kfx - 1, (ky + bottom) / 2, bfx, bottom);
+          ctx.quadraticCurveTo((bfx + bbx) / 2, bottom + 4.5, bbx, bottom + 1);
+          ctx.quadraticCurveTo(lerp(kbx, bbx, 0.5) - 7, (ky + bottom) / 2, kbx - 1, ky);
+          ctx.quadraticCurveTo(Math.min(-12.5, kbx * 0.72), ky * 0.35, -12, -6);
+        } else {
+          ctx.lineTo(kfx, ky);
+          ctx.lineTo(bfx, bottom);
+          ctx.lineTo(bbx, bottom + 2);
+          ctx.lineTo(kbx, ky);
+        }
+        ctx.closePath();
+      };
+      skirt();
+      ctx.fillStyle = col;
       ctx.fill();
-      // a fold or two
-      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(2, 4);
-      ctx.lineTo((kn[0] + fn[0]) / 2, bottom - 6);
-      ctx.stroke();
+      if (hangs) {
+        ctx.save();
+        skirt();
+        ctx.clip();
+        const g = ctx.createLinearGradient(Math.min(kbx, bbx), 0, Math.max(kfx, bfx), 0);
+        g.addColorStop(0, 'rgba(10,6,14,0.32)');
+        g.addColorStop(0.42, 'rgba(10,6,14,0.08)');
+        g.addColorStop(0.72, 'rgba(255,244,224,0.1)');
+        g.addColorStop(1, 'rgba(10,6,14,0.1)');
+        ctx.fillStyle = g;
+        ctx.fillRect(-90, -10, 180, bottom + 20);
+        // the near leg pushing at the cloth, and the hollow behind it
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const [ox, wd, st] of [[-9, 10, 'rgba(10,6,14,0.07)'], [-7, 5, 'rgba(10,6,14,0.07)'], [2, 11, 'rgba(255,246,228,0.045)'], [3, 6, 'rgba(255,246,228,0.05)']]) {
+          ctx.strokeStyle = st;
+          ctx.lineWidth = wd;
+          ctx.beginPath();
+          ctx.moveTo(ox * 0.6, 10);
+          ctx.lineTo(kn[0] + ox, kn[1]);
+          ctx.lineTo(fn[0] + ox, bottom + 6);
+          ctx.stroke();
+        }
+        // folds, falling from the hip and opening towards the hem
+        const folds = [];
+        for (const [u, u2] of [[0.22, 0.12], [0.4, 0.34], [0.62, 0.6], [0.82, 0.86]]) {
+          const tx = lerp(-10, 10, u);
+          const bx = lerp(bbx, bfx, u2);
+          folds.push([tx, 14 + u * 16, lerp(tx, lerp(kbx, kfx, u2), 0.7), ky * 0.9, bx, bottom + 3]);
+        }
+        crease(ctx, folds, 0.15, 1.3);
+        ctx.fillStyle = 'rgba(10,6,14,0.14)'; // the hem, turned up and sewn
+        ctx.fillRect(-90, bottom - 3.5, 180, 1.1);
+        ctx.restore();
+      }
     }
-    this.leg(ctx, j.kneeN, j.footN, p.shinN, o.robe ? C.top : C.trousers, o.shoes, o.skin, false);
+    if (!hangs) this.leg(ctx, j.kneeN, j.footN, p.shinN, o.robe ? C.top : C.trousers, o.shoes, o.skin, false);
 
     // torso
     const up = [Math.sin(p.torso), -Math.cos(p.torso)];
     const side = [Math.cos(p.torso), Math.sin(p.torso)];
     const at = (d, s) => [up[0] * d + side[0] * s, up[1] * d + side[1] * s];
     const w = o.baggy ? 14 : 11.5;
+    const loose = !o.belt && !o.robe && !longCoat; // a shirt or jacket worn out over the trousers
+    const hem = o.baggy ? -10 : loose ? -9 : -4;
     const torsoPath = () => {
+      const h = hunch(p.torso);
       ctx.beginPath();
-      const pts = [at(o.baggy ? -10 : -4, -w), at(o.baggy ? -10 : -2, w), at(L.torso - 15, w + 1.5), at(L.torso - 3, 9), at(L.torso, -3)];
-      ctx.moveTo(...pts[0]);
-      for (const q of pts.slice(1)) ctx.lineTo(...q);
+      ctx.moveTo(...at(hem, -w - (loose ? 0.8 : 0)));
+      ctx.quadraticCurveTo(...at(hem - (loose ? 2 : 0), 0), ...at(hem + 1.5, w + (loose ? 1 : 0)));
+      // belly, chest, and the slope up to the collar
+      ctx.quadraticCurveTo(...at(12, w + 1.6), ...at(L.torso * 0.5, w + 1.2));
+      ctx.quadraticCurveTo(...at(L.torso - 13, w + 2.6), ...at(L.torso - 7, w - 0.6));
+      ctx.quadraticCurveTo(...at(L.torso - 2, 8), ...at(L.torso, 1));
+      ctx.lineTo(...at(L.torso, -3.5));
       // the back: straight when upright, rounding into a curve as he bends
       // forward (upper back humped, shoulders rolled), flat again lying down
-      const h = hunch(p.torso);
-      ctx.lineTo(...at(L.torso - 6, -11 - 2 * h));
-      ctx.quadraticCurveTo(...at(L.torso * 0.5, -w - 0.5 - 7 * h), ...at(6, -w - 1.5 * h));
+      ctx.quadraticCurveTo(...at(L.torso - 2.5, -10), ...at(L.torso - 9, -11.6 - 2.4 * h));
+      ctx.quadraticCurveTo(...at(L.torso * 0.5, -w - 1.4 - 7 * h), ...at(8, -w + 0.6 - 1.5 * h));
       ctx.closePath();
     };
     torsoPath();
@@ -7174,16 +8696,44 @@ class Person {
     torsoPath();
     ctx.clip();
     if (o.pattern) this.pattern(ctx, o, -30, -L.torso - 10, 60, L.torso + 14, p.torso);
-    // form: the back of the body in shadow
-    const g = ctx.createLinearGradient(...at(20, -w), ...at(20, w));
-    g.addColorStop(0, 'rgba(0,0,0,0.22)');
-    g.addColorStop(0.55, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(255,255,255,0.05)');
-    ctx.fillStyle = g;
-    ctx.fillRect(-40, -80, 80, 100);
     // layers over the shirt
     if (o.layer) this.layerSide(ctx, o, C, at, w);
+    // form: the back of the body turned from the light, the chest to it
+    const g = ctx.createLinearGradient(...at(20, -w - 2), ...at(20, w + 3));
+    g.addColorStop(0, 'rgba(10,6,14,0.36)');
+    g.addColorStop(0.36, 'rgba(10,6,14,0.1)');
+    g.addColorStop(0.7, 'rgba(255,244,224,0.1)');
+    g.addColorStop(1, 'rgba(10,6,14,0.08)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-60, -80, 120, 110);
+    // how the cloth hangs: gathered at the waist, pulled from the shoulder
+    const fold = (d0, s0, d1, s1, d2, s2) => [...at(d0, s0), ...at(d1, s1), ...at(d2, s2)];
+    crease(ctx, [
+      fold(7, -w + 1, 10, -w + 7, 8, -w + 12),
+      fold(13, -w + 1, 17, -w + 6, 16, -w + 10),
+      fold(9, w - 1, 13, w - 6, 12, w - 10),
+      fold(L.torso - 14, 7, L.torso - 24, 5, L.torso - 31, 8),
+    ], 0.15);
+    // the near arm's own shade on his side
+    ctx.strokeStyle = 'rgba(10,6,14,0.17)';
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(j.shoulder[0] + 2.5, j.shoulder[1] + 3);
+    ctx.lineTo(j.elbowN[0] + 3, j.elbowN[1] + 2);
+    ctx.lineTo(j.handN[0] + 3, j.handN[1] + 2);
+    ctx.stroke();
     ctx.restore();
+    if (loose || o.baggy) {
+      // the hem's shadow on what's under it
+      ctx.strokeStyle = 'rgba(10,6,14,0.28)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(...at(hem - 0.8, -w + 1));
+      ctx.quadraticCurveTo(...at(hem - 2.8, 0), ...at(hem + 0.7, w - 1));
+      ctx.stroke();
+    }
     // collar line and placket
     ctx.strokeStyle = 'rgba(0,0,0,0.2)';
     ctx.lineWidth = 1.3;
@@ -7224,7 +8774,7 @@ class Person {
     // head and neck
     const ha = p.torso + p.head;
     const [hdx, hdy] = j.head;
-    limb(ctx, j.neck[0], j.neck[1] + 3, hdx - Math.sin(ha) * 4, hdy + Math.cos(ha) * 5, 8, 7.5, shade(o.skin, 0.93));
+    limb(ctx, j.neck[0], j.neck[1] + 3, hdx - Math.sin(ha) * 4, hdy + Math.cos(ha) * 5, 8, 7.5, shade(o.skin, 0.8));
     if (o.keffiyeh === 'shoulders' || o.scarf) this.scarfSide(ctx, o, at);
     ctx.save();
     ctx.translate(hdx, hdy);
@@ -7411,6 +8961,11 @@ class Person {
     ctx.ellipse(-hr * 0.22, hr * 0.12, 2.2, 3.4, 0.15, 0, Math.PI * 2);
     ctx.fillStyle = shade(skin, 0.86);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(80,34,20,0.4)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.arc(-hr * 0.2, hr * 0.12, 1.5, -2.2, 1.4);
+    ctx.stroke();
     this.hairSide(ctx, o, C, hr);
     this.beardSide(ctx, o, C, hr);
     this.eyeSide(ctx, hr, o, C);
@@ -7443,6 +8998,26 @@ class Person {
     ctx.closePath();
     ctx.fillStyle = skin;
     ctx.fill();
+    // warmth in the cheek, the socket of the eye, the shade under brow and jaw
+    ctx.fillStyle = 'rgba(196,86,52,0.13)';
+    ctx.beginPath();
+    ctx.ellipse(hr * 0.46, hr * 0.32, hr * 0.3, hr * 0.2, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(90,40,24,0.17)';
+    ctx.beginPath();
+    ctx.ellipse(hr * 0.62, -hr * 0.12, hr * 0.25, hr * 0.17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-hr * 0.34, hr * 0.62);
+    ctx.quadraticCurveTo(hr * 0.02, hr * 1.02, hr * 0.5, hr * 1.06);
+    ctx.quadraticCurveTo(hr * 0.1, hr * 0.82, -hr * 0.34, hr * 0.62);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,238,214,0.2)'; // light down the nose
+    ctx.beginPath();
+    ctx.moveTo(hr * 0.8, -hr * 0.1);
+    ctx.lineTo(hr * 1.1, hr * 0.28);
+    ctx.lineTo(hr * 0.94, hr * 0.3);
+    ctx.fill();
     // nostril and mouth line
     ctx.fillStyle = shade(skin, 0.7);
     ctx.fillRect(hr * 0.86, hr * 0.33, 1.2, 0.9);
@@ -7462,11 +9037,22 @@ class Person {
     ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.fillStyle = 'rgba(22,16,12,0.85)';
-    if (this.blink > 0) ctx.fillRect(hr * 0.48, -hr * 0.14, 3, 0.9);
+    if (this.blink > 0) ctx.fillRect(hr * 0.48, -hr * 0.12, 3, 0.9);
     else {
+      ctx.fillStyle = 'rgba(244,238,226,0.9)';
       ctx.beginPath();
-      ctx.ellipse(hr * 0.6, -hr * 0.12, 1.25, 1.05, 0, 0, Math.PI * 2);
+      ctx.ellipse(hr * 0.63, -hr * 0.11, 2, 1.15, 0.08, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = 'rgba(30,18,12,0.95)';
+      ctx.beginPath();
+      ctx.ellipse(hr * 0.68, -hr * 0.115, 1.12, 1.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(34,20,14,0.8)'; // the upper lid
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(hr * 0.43, -hr * 0.13);
+      ctx.quadraticCurveTo(hr * 0.6, -hr * 0.27, hr * 0.82, -hr * 0.14);
+      ctx.stroke();
     }
   }
 
@@ -7663,6 +9249,15 @@ class Person {
       ctx.moveTo(...pts[0]);
       for (const q of pts.slice(1)) ctx.lineTo(...q);
       ctx.stroke();
+      // turned away at both edges, a soft light down the middle
+      for (const [dx, k, st] of [[-w * 0.36, 0.28, 'rgba(10,6,14,0.16)'], [w * 0.36, 0.28, 'rgba(10,6,14,0.2)'], [-w * 0.06, 0.34, 'rgba(255,244,224,0.08)']]) {
+        ctx.strokeStyle = st;
+        ctx.lineWidth = w * k;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0] + dx, pts[0][1]);
+        for (const q of pts.slice(1)) ctx.lineTo(q[0] + dx, q[1]);
+        ctx.stroke();
+      }
     };
     const leg = (side, knee, foot, cloth) => {
       const x0 = side * 6.5;
@@ -7700,6 +9295,13 @@ class Person {
       ctx.closePath();
       ctx.fillStyle = o.layer?.kind === 'coat' ? C.layer : C.top;
       ctx.fill();
+      const sg = ctx.createLinearGradient(-wide - 4, 0, wide + 4, 0);
+      sg.addColorStop(0, 'rgba(10,6,14,0.3)');
+      sg.addColorStop(0.42, 'rgba(255,244,224,0.07)');
+      sg.addColorStop(1, 'rgba(10,6,14,0.32)');
+      ctx.fillStyle = sg;
+      ctx.fill();
+      crease(ctx, [-0.6, -0.2, 0.25, 0.65].map((u) => [u * wide * 0.8, 12 + Math.abs(u) * 14, u * wide, bottom * 0.5, u * (wide + 4), bottom - 1]), 0.14, 1.2);
     }
     const arm = (side, e, h) => {
       const sx = side * (wide + 2);
@@ -7743,11 +9345,17 @@ class Person {
       } else ctx.fillRect(-30, ny - 4, 60, -ny + 10);
     }
     const g = ctx.createLinearGradient(-wide, 0, wide, 0);
-    g.addColorStop(0, 'rgba(0,0,0,0.16)');
-    g.addColorStop(0.5, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(0,0,0,0.16)');
+    g.addColorStop(0, 'rgba(10,6,14,0.28)');
+    g.addColorStop(0.42, 'rgba(255,244,224,0.08)');
+    g.addColorStop(1, 'rgba(10,6,14,0.3)');
     ctx.fillStyle = g;
     ctx.fillRect(-30, ny - 4, 60, -ny + 10);
+    crease(ctx, [
+      [-wide + 1, -6, -wide + 7, -9, -wide + 11, -6],
+      [wide - 1, -9, wide - 7, -13, wide - 10, -10],
+      [-wide + 2, sy + 14, -wide + 6, sy + 20, -wide + 5, sy + 27],
+      [wide - 2, sy + 14, wide - 6, sy + 20, wide - 5, sy + 27],
+    ], 0.13);
     ctx.restore();
     ctx.strokeStyle = 'rgba(0,0,0,0.16)';
     ctx.lineWidth = 1.3;
@@ -7839,11 +9447,14 @@ class Person {
     if (o.headwear === 'hijab') {
       ctx.beginPath();
       ctx.ellipse(0, 1, hr * 1.12, hr * 1.28, 0, 0, Math.PI * 2);
-      ctx.moveTo(-hr * 1.1, 4);
-      ctx.quadraticCurveTo(-hr * 1.3, hr * 2.2, 0, hr * 2.3);
-      ctx.quadraticCurveTo(hr * 1.3, hr * 2.2, hr * 1.1, 4);
       ctx.fillStyle = C.head;
       ctx.fill();
+      ctx.beginPath(); // (a path of its own: the two overlap, and would cut each other out)
+      ctx.moveTo(-hr * 1.1, 2);
+      ctx.quadraticCurveTo(-hr * 1.35, hr * 2.2, 0, hr * 2.4);
+      ctx.quadraticCurveTo(hr * 1.35, hr * 2.2, hr * 1.1, 2);
+      ctx.fill();
+      crease(ctx, [[-hr * 0.7, hr * 1.2, -hr * 0.3, hr * 1.7, hr * 0.5, hr * 1.5], [-hr * 0.8, hr * 1.5, -hr * 0.2, hr * 2.05, hr * 0.6, hr * 1.85]], 0.14);
       if (front) {
         ctx.beginPath();
         ctx.ellipse(0, 1.5, hr * 0.66, hr * 0.86, 0, 0, Math.PI * 2);
@@ -8026,17 +9637,22 @@ class Person {
 
   leg(ctx, knee, foot, shinA, cloth, shoe, skin, far) {
     const o = this.o;
-    taper(ctx, 0, 0, knee[0], knee[1], 15, 11.5, cloth, far ? 0.1 : 0.16);
-    taper(ctx, knee[0], knee[1], foot[0], foot[1], 11.5, 9, cloth, far ? 0.1 : 0.16);
+    taper(ctx, 0, 0, knee[0], knee[1], 16.5, 11.8, cloth, far ? 0.1 : 0.16, { front: 1.4, back: 0.8 });
+    taper(ctx, knee[0], knee[1], foot[0], foot[1] - 1.5, 11.8, 10.2, cloth, far ? 0.1 : 0.16, { back: 1.8 });
     // a crease behind a bent knee
     const bend = Math.abs(Math.atan2(knee[0], knee[1]) - Math.atan2(foot[0] - knee[0], foot[1] - knee[1]));
     if (bend > 0.35) {
-      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(knee[0] - 3, knee[1] - 3);
-      ctx.lineTo(knee[0] - 5, knee[1] + 3);
-      ctx.stroke();
+      crease(ctx, [
+        [knee[0] - 5.5, knee[1] - 1, knee[0] - 1, knee[1] - 1.5, knee[0] + 2, knee[1] - 4],
+        [knee[0] - 5.5, knee[1] + 2, knee[0] - 1, knee[1] + 2, knee[0] + 2.5, knee[1] + 4],
+      ], 0.18, 1);
+    }
+    if (!far) {
+      // cloth breaking over the shoe
+      const u = [knee[0] - foot[0], knee[1] - foot[1]];
+      const ul = Math.hypot(...u) || 1;
+      const q = [foot[0] + (u[0] / ul) * 7, foot[1] + (u[1] / ul) * 7];
+      crease(ctx, [[q[0] - 4, q[1] - 1, q[0], q[1] + 2, q[0] + 4, q[1] - 1]], 0.16, 1);
     }
     ctx.save();
     ctx.translate(foot[0], foot[1]);
@@ -8122,6 +9738,21 @@ class Person {
     ctx.beginPath();
     ctx.ellipse(1.5, 3, 2.6, 1.5, 0.6, 0, Math.PI * 2);
     ctx.fill();
+    if (near) {
+      // knuckles and the gaps between the fingers
+      ctx.strokeStyle = 'rgba(70,30,14,0.32)';
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      for (const d of [-1.4, 0.1, 1.5]) {
+        ctx.moveTo(4.4, d);
+        ctx.lineTo(7.8, d * 0.75);
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(70,30,14,0.16)';
+      ctx.beginPath();
+      ctx.ellipse(2, 1.9, 4.6, 1.4, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
@@ -8981,9 +10612,28 @@ class Walker {
 
     if (intent.stance) this.setStance(intent.stance);
 
+    // a step aside, out of someone else's place (see Game.spacing): taken
+    // only while nothing else moves him, and without turning to look
+    if (this.aside) {
+      const d = this.aside.x - this.x;
+      if (intent.move || Math.abs(d) < 3 || (this.aside.t -= dt) < 0) {
+        if (this.faceLock === this.aside.f) this.faceLock = 0;
+        this.aside = null;
+      } else {
+        this.faceLock = this.aside.f;
+        intent = { ...intent, move: Math.sign(d) * clamp(Math.abs(d) / 60, 0.22, 0.5) };
+      }
+    }
+
     let speed = SPEED[this.stance];
     if (this.stance === 'stand' && intent.run && !this.carry) speed = SPEED.run;
     if (this.carry && this.stance === 'stand') speed = SPEED.carry;
+    // getting down or up takes the body's whole attention: he hardly travels
+    // until he's there, so nothing slides
+    if (this.stanceT > 0 && this.onGround) {
+      const deep = this.stance === 'prone' || this.stanceFrom === 'prone';
+      speed *= deep ? 0.06 + 0.5 * smooth(0.3, 0, this.stanceT) : 0.45;
+    }
     const move = intent.move || 0;
     const target = move * speed;
     // ease in and out of a walk rather than snapping to speed
@@ -9039,7 +10689,10 @@ class Walker {
         this.blocked = 'ceiling';
       }
     }
-    nx = clamp(nx, L.bounds[0] + HALF_W, L.bounds[1] - HALF_W);
+    // (someone coming in from beyond the edge, or left outside while the story
+    // is in another room, isn't snatched to it)
+    const [b0, b1] = L.bounds;
+    if (this.x >= b0 && this.x <= b1) nx = clamp(nx, b0 + HALF_W, b1 - HALF_W);
     const moved = nx - this.x;
     this.x = nx;
 
@@ -9093,7 +10746,7 @@ class Walker {
     const poses = [];
     for (const [g, w] of parts) {
       if (w <= 0.001) continue;
-      const k = Math.round(clamp(speed / g.natural, 0.6, 1.35) * 20) / 20;
+      const k = Math.round(clamp(speed / this.rig.scale / g.natural, 0.6, 1.35) * 20) / 20;
       eff += footStride(g, k) * this.rig.scale * w;
       wsum += w;
       poses.push([g, k, w]);
@@ -9139,8 +10792,10 @@ class Walker {
         target = { ...c, torso: c.torso + 0.015 * Math.sin(tt * 2.1), head: c.head + Math.max(0, Math.sin(tt * 0.3) - 0.7) * 0.6 * Math.sin(tt * 1.1), armN: c.armN + 0.02 * Math.sin(tt * 2.1) };
       }
     } else if (speed > 4) {
-      const wj = smooth(175, 255, speed);
-      const wr = smooth(255, 320, speed);
+      // (a child's legs are running at a pace a grown man walks)
+      const rel = speed / this.rig.scale;
+      const wj = smooth(175, 255, rel);
+      const wr = smooth(255, 320, rel);
       target = this.gait(dt, speed, [[GAITS.walk, 1 - wj], [GAITS.jog, wj * (1 - wr)], [GAITS.run, wr]]);
       if (this.carry) target = { ...target, ...POSES.carry, thighN: target.thighN, shinN: target.shinN, thighF: target.thighF, shinF: target.shinF, torso: -0.08 };
     } else {
@@ -9244,6 +10899,11 @@ class Walker {
         if (this.ovT >= 1) this.ovFrom = null;
         else op = blendPose(this.ovFrom, op, smoothstep01(this.ovT));
       }
+      // a held pose is the upper body's while he's on the move: the legs walk
+      if (typeof this.override !== 'function' && speed > 8 && op.seat == null && (op.torso ?? 0) < 1 && this.onGround) {
+        const c = this.cur;
+        op = { ...op, thighN: c.thighN, shinN: c.shinN, thighF: c.thighF, shinF: c.shinF };
+      }
       final = blendPose(this.cur, op, this.overrideBlend);
       this.ovRelease = op;
     } else if (this.ovRelease && this.overrideBlend > 0) {
@@ -9260,8 +10920,26 @@ class Walker {
 
     const r = this.rig;
     // feet that are down stay where they landed, and stand on what's there
-    if (this.onGround && !this.mantle && !this.override && this.stance !== 'prone' && this.visible) final = this.plantFeet(final, dt, speed);
-    else this.locks = null;
+    const upright = this.onGround && !this.mantle && !this.scripted && this.stance !== 'prone' && final.seat == null && (final.torso ?? 0) < 1.1 && this.visible;
+    if (upright && speed > 4) {
+      final = this.plantFeet(final, dt, speed);
+      this.feet = null;
+      this.walked = true;
+    } else if (upright) {
+      final = this.standFeet(final, dt);
+      this.locks = null;
+    } else {
+      this.locks = null;
+      this.feet = null;
+    }
+    // where the feet were drawn, for the next frame to go on from
+    this.drawnFeet = null;
+    if (upright) {
+      r.setPose(final);
+      r.local = null;
+      const j = r.solve();
+      this.drawnFeet = { N: this.x + j.footN[0] * this.f * r.scale, F: this.x + j.footF[0] * this.f * r.scale };
+    }
     // any change of facing is a quick turn, never a flip (scripts too)
     if (r.f !== undefined && r.f !== this.f && r.flipK >= 1) r.pivot();
     // the body's acceleration, for what hangs from it
@@ -9273,6 +10951,84 @@ class Walker {
     r.y = this.y;
     r.f = this.f;
     r.grounded = true;
+  }
+
+  // Standing still, the feet stay where they are. When the pose wants one
+  // somewhere else (he has just stopped, turned, squared up to someone) it is
+  // picked up and put there, one foot and then the other, never slid.
+  standFeet(pose, dt) {
+    const r = this.rig;
+    r.setPose(pose);
+    r.local = null;
+    const j = r.solve();
+    const h = r.hipHeight();
+    const sc = r.scale;
+    const want = {};
+    const held = {};
+    for (const s of ['N', 'F']) {
+      const foot = j['foot' + s];
+      want[s] = this.x + foot[0] * this.f * sc;
+      held[s] = h - (foot[1] + footDrop(pose['shin' + s])) <= 8; // on the ground in this pose?
+    }
+    if (!this.feet) {
+      const d = this.drawnFeet;
+      const near = (s) => (d && Math.abs(d[s] - want[s]) < 60 * sc ? d[s] : want[s]);
+      this.feet = { N: { x: near('N'), t: 1 }, F: { x: near('F'), t: 1 } };
+    }
+    const ft = this.feet;
+    const off = (s) => (held[s] ? Math.abs(want[s] - ft[s].x) : 0);
+    const order = off('N') >= off('F') ? ['N', 'F'] : ['F', 'N'];
+    for (const s of order) {
+      const o = s === 'N' ? 'F' : 'N';
+      if (ft[s].t >= 1 && off(s) > 4.5 * sc && (ft[o].t >= 1 || ft[o].t > 0.7)) {
+        ft[s].from = ft[s].x;
+        ft[s].t = 0;
+      }
+    }
+    const out = { ...pose };
+    for (const s of ['N', 'F']) {
+      const q = ft[s];
+      const foot = j['foot' + s];
+      const shin = pose['shin' + s];
+      if (!held[s]) {
+        q.x = want[s];
+        q.t = 1;
+        continue;
+      }
+      let lift = 0;
+      if (q.t < 1) {
+        q.t = Math.min(1, q.t + dt / 0.24);
+        q.x = lerp(q.from, want[s], smooth(0, 1, q.t));
+        lift = Math.sin(q.t * Math.PI) * Math.min(8, 2.5 + Math.abs(want[s] - q.from) * 0.16);
+      }
+      const gy = this.level.groundAt(q.x, this.y - 60);
+      const dG = clamp((gy - this.y) / sc, -30, 12);
+      let tx = (q.x - this.x) / (this.f * sc);
+      let ty = foot[1] + dG - lift;
+      if (Math.abs(tx - foot[0]) < 0.05 && Math.abs(ty - foot[1]) < 0.05) continue;
+      const a1 = LIMB.thigh;
+      const a2 = LIMB.shin;
+      const max = (a1 + a2) * 0.999;
+      let d = Math.hypot(tx, ty);
+      if (d > max) {
+        // (the hip has come down or gone too far for that leg: let it reach)
+        const room = Math.sqrt(Math.max(0, max * max - Math.min(ty, max) ** 2));
+        tx = clamp(tx, -room, room);
+        d = Math.hypot(tx, ty);
+        if (d > max) {
+          ty *= max / d;
+          tx *= max / d;
+          d = max;
+        }
+        if (q.t >= 1) q.x = this.x + tx * this.f * sc;
+      }
+      const phi = Math.atan2(tx, ty);
+      const th = phi + Math.acos(clamp((a1 * a1 + d * d - a2 * a2) / (2 * a1 * d), -1, 1));
+      out['thigh' + s] = th;
+      out['shin' + s] = Math.atan2(tx - Math.sin(th) * a1, ty - Math.cos(th) * a1);
+      void shin;
+    }
+    return out;
   }
 
   // Foot planting. A foot the clip puts on the ground is locked to the
@@ -9299,8 +11055,9 @@ class Walker {
       const lift = h - (foot[1] + footDrop(shin));
       const ax = this.locks['ax' + s];
       this.locks['ax' + s] = foot[0];
-      const back = ax == null || foot[0] - ax <= 0.02;
-      const down = lift <= 6.5 && back;
+      // (reaching out in front, it's planted where it first touches)
+      const back = ax == null || foot[0] - ax <= 0.02 || (foot[0] > 14 && lift <= 6) || (this.locks[s] != null && foot[0] > 14 && lift <= 6.5);
+      const down = lift <= 6.5 + smooth(150, 300, speed / sc) * 4 && back;
       const wx = this.x + foot[0] * this.f * sc;
       // the ground under this foot, relative to where the body stands
       const gy = this.level.groundAt(wx, this.y - 60);
@@ -9311,7 +11068,7 @@ class Walker {
       if (down && speed > 4) {
         if (lock == null) this.locks[s] = wx;
         else tx = (lock - this.x) / (this.f * sc);
-        this.locks['k' + s] = Math.min(1, this.locks['k' + s] + dt * 20);
+        this.locks['k' + s] = Math.min(1, this.locks['k' + s] + dt * (20 + speed / sc / 14));
       } else {
         this.locks[s] = null;
         this.locks['k' + s] = Math.max(0, this.locks['k' + s] - dt * 10);
@@ -9823,6 +11580,53 @@ class Game {
     yield () => w.goal === null;
   }
 
+  // Sami comes to stand by someone, a talking distance off, facing them: on
+  // the side he came from, unless there's a reason to take the other.
+  *standBy(w, { gap = 68, side = 0 } = {}) {
+    let s = side || (this.player.x < w.x ? -1 : 1);
+    const full = (k) => this.npcs.some((o) => o !== w && o.visible !== false && !o.depthK && Math.abs(o.x - (w.x + k * gap)) < 40 && Math.abs(o.y - w.y) < 40);
+    if (!side && full(s) && !full(-s)) s = -s;
+    yield* this.walkPlayer(w.x + s * gap);
+    this.player.f = -s;
+  }
+
+  // People keep out of one another. When two have been standing in the same
+  // place for a moment, one of them takes a step clear: whoever is free to
+  // (not sitting, not at work, not doing something with their legs), and
+  // Sami himself only while a scene is holding him.
+  spacing(dt) {
+    const p = this.player;
+    const legs = (w) => {
+      const o = w.override;
+      if (!o) return true;
+      if (typeof o === 'function' || o.seat != null || (o.torso ?? 0) > 0.6) return false;
+      return Math.abs(o.thighN ?? 0) < 0.55 && Math.abs(o.thighF ?? 0) < 0.55 && Math.abs(o.shinN ?? 0) < 0.7;
+    };
+    const here = [];
+    for (const w of [p, ...this.npcs]) {
+      if (w.visible === false || w.depthK || w.down || w.scripted || w.mantle || !w.onGround || w.stance === 'prone') continue;
+      const still = Math.abs(w.vx) < 3 && (w === p ? !this.autoWalk : w.goal === null || w.goal === undefined);
+      w.stillT = still ? (w.stillT || 0) + dt : 0;
+      if (still && !w.aside) here.push(w);
+    }
+    const free = (w) => !w.work && !w.carry && legs(w) && (w !== p || (this.locked && this.scene === 'street' && !p.override));
+    for (let i = 0; i < here.length; i++)
+      for (let k = i + 1; k < here.length; k++) {
+        const a = here[i];
+        const b = here[k];
+        const gap = 46 * Math.min(1, (a.rig.scale + b.rig.scale) / 2);
+        const d = Math.abs(a.x - b.x);
+        if (d > gap - 6 || Math.abs(a.y - b.y) > 40 || Math.min(a.stillT, b.stillT) < 0.3) continue;
+        // the one who came last gives way
+        const [m, o] = [a, b].sort((u, v) => u.stillT - v.stillT).sort((u, v) => free(v) - free(u));
+        if (!free(m)) continue;
+        const taken = (x) => here.some((w) => w !== m && Math.abs(w.x - x) < gap - 8) || !(x > this.level.bounds[0] + 30 && x < this.level.bounds[1] - 30);
+        const away = Math.sign(m.x - o.x) || -m.f;
+        const x = [o.x + away * gap, o.x - away * gap, o.x + away * gap * 2, o.x - away * gap * 2].find((x) => !taken(x));
+        if (x !== undefined) m.aside = { x, f: m.f, t: 2 };
+      }
+  }
+
   *walkPlayer(x, { run = false } = {}) {
     const [b0, b1] = this.level.bounds;
     this.autoWalk = { x: Math.min(b1 - 16, Math.max(b0 + 16, x)), run };
@@ -10088,6 +11892,7 @@ class Game {
         if (w.goTo(w.goal, dt, w.goalOpts || {})) w.goal = null;
       } else w.update(dt, {});
     }
+    if (this.scene === 'street') this.spacing(dt);
 
     this.tools(dt);
     this.updateFocus(dt);
@@ -10999,6 +12804,128 @@ class Cat {
 return { Cat };
 })();
 
+// ---- src/sets/foliage.js
+const __src_sets_foliage = (() => {
+// Leaves: whole crowns of them, built clump by clump and lit from the upper
+// left, and the lobed leaf of the vine. Crowns are drawn once and kept.
+
+const { rng } = __src_engine_util;
+const TAU = Math.PI * 2;
+const parse = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`;
+
+const GREENS = { dark: '#22401f', mid: '#4a7532', lit: '#9bb85a' };
+
+// A crown centred on (cx, cy), rx by ry: a ragged dark mass, then clumps of
+// leaves over it, each bright where it faces the sun and dark beneath.
+function canopy(c, cx, cy, rx, ry, { seed = 1, dark = GREENS.dark, mid = GREENS.mid, lit = GREENS.lit, leaf = 7, clumps = 13, thick = 1 } = {}) {
+  const r = rng(seed * 379 + 11);
+  const D = parse(dark);
+  const M = parse(mid);
+  const L = parse(lit);
+  const cl = [];
+  for (let i = 0; i < clumps; i++) {
+    const a = (i / clumps) * TAU * 2.4 + r() * 0.6;
+    const k = Math.sqrt((i + 0.5) / clumps) * 0.72;
+    cl.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k, Math.min(rx, ry) * (0.36 + r() * 0.2)]);
+  }
+  const put = (x, y, s, rot, col) => {
+    c.fillStyle = col;
+    c.beginPath();
+    c.ellipse(x, y, s, s * 0.52, rot, 0, TAU);
+    c.fill();
+  };
+  // the mass, and the leaves that break its edge
+  for (const [x, y, rad] of cl) {
+    c.fillStyle = mix(D, M, 0.08);
+    c.beginPath();
+    c.arc(x + 2, y + 4, rad * 0.86, 0, TAU);
+    c.fill();
+    const n = Math.round(rad * 1.1 * thick);
+    for (let i = 0; i < n; i++) {
+      const a = r() * TAU;
+      const d = rad * (0.78 + r() * 0.32);
+      put(x + 2 + Math.cos(a) * d, y + 4 + Math.sin(a) * d, leaf * (0.7 + r() * 0.6), a + r() - 0.5, mix(D, M, r() * 0.3));
+    }
+  }
+  // the clumps, lowest and furthest from the sun first
+  cl.sort((p, q) => q[1] - p[1] + (q[0] - p[0]) * 0.3);
+  for (const [x, y, rad] of cl) {
+    const hi = 1 - Math.min(1, Math.max(0, (y - (cy - ry)) / (2 * ry))); // the crown's own top catches more
+    const n = Math.round(rad * rad * 0.055 * thick * (49 / (leaf * leaf)));
+    for (let i = 0; i < n; i++) {
+      const a = r() * TAU;
+      const d = rad * Math.sqrt(r()) * 1.02;
+      const ox = Math.cos(a) * d;
+      const oy = Math.sin(a) * d;
+      const face = (-ox * 0.55 - oy * 0.85) / rad; // -1 under it, 1 on top
+      const k = 0.42 + face * 0.42 + (hi - 0.4) * 0.35 + (r() - 0.5) * 0.24;
+      const col = k < 0.5 ? mix(D, M, Math.max(0, k * 2)) : mix(M, L, Math.min(1, (k - 0.5) * 2));
+      put(x + ox, y + oy, leaf * (0.65 + r() * 0.6), a + (r() - 0.5) * 1.6, col);
+    }
+  }
+}
+
+// A crown kept on its own canvas; `at` draws it, its middle at (x, y).
+const KEPT = new Map();
+function crownImage(rx, ry, opts) {
+  const key = `${rx}|${ry}|${JSON.stringify(opts)}`;
+  let cv = KEPT.get(key);
+  if (!cv) {
+    const pad = 16;
+    const k = 1.2;
+    cv = document.createElement('canvas');
+    cv.width = Math.ceil((rx + pad) * 2 * k);
+    cv.height = Math.ceil((ry + pad) * 2 * k);
+    const c = cv.getContext('2d');
+    c.setTransform(k, 0, 0, k, (rx + pad) * k, (ry + pad) * k);
+    canopy(c, 0, 0, rx, ry, opts);
+    cv.pad = pad;
+    if (KEPT.size > 60) KEPT.clear();
+    KEPT.set(key, cv);
+  }
+  return cv;
+}
+function drawCrown(c, x, y, rx, ry, opts, s = 1) {
+  const cv = crownImage(rx, ry, opts);
+  c.drawImage(cv, x - (rx + cv.pad) * s, y - (ry + cv.pad) * s, (rx + cv.pad) * 2 * s, (ry + cv.pad) * 2 * s);
+}
+
+// A vine leaf: five lobes, the stalk at the origin, pointing down its own
+// length; `s` from stalk to tip.
+function vineLeaf(c, s) {
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.bezierCurveTo(-s * 0.18, -s * 0.2, -s * 0.5, -s * 0.12, -s * 0.52, s * 0.14);
+  c.lineTo(-s * 0.4, s * 0.24);
+  c.bezierCurveTo(-s * 0.62, s * 0.3, -s * 0.6, s * 0.56, -s * 0.44, s * 0.66);
+  c.lineTo(-s * 0.24, s * 0.6);
+  c.bezierCurveTo(-s * 0.22, s * 0.84, -s * 0.08, s * 0.94, 0, s);
+  c.bezierCurveTo(s * 0.08, s * 0.94, s * 0.22, s * 0.84, s * 0.24, s * 0.6);
+  c.lineTo(s * 0.44, s * 0.66);
+  c.bezierCurveTo(s * 0.6, s * 0.56, s * 0.62, s * 0.3, s * 0.4, s * 0.24);
+  c.lineTo(s * 0.52, s * 0.14);
+  c.bezierCurveTo(s * 0.5, -s * 0.12, s * 0.18, -s * 0.2, 0, 0);
+  c.fill();
+}
+function leafVeins(c, s, col = 'rgba(30,50,16,0.4)') {
+  c.strokeStyle = col;
+  c.lineWidth = Math.max(0.5, s * 0.035);
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(0, s * 0.86);
+  for (const d of [-1, 1]) {
+    c.moveTo(0, s * 0.04);
+    c.lineTo(d * s * 0.4, s * 0.1);
+    c.moveTo(0, s * 0.14);
+    c.lineTo(d * s * 0.42, s * 0.5);
+  }
+  c.stroke();
+}
+
+return { GREENS, canopy, crownImage, drawCrown, vineLeaf, leafVeins };
+})();
+
 // ---- src/sets/depth.js
 const __src_sets_depth = (() => {
 // Depth for flat shapes. The world is drawn side-on, so a wall is a flat
@@ -11133,10 +13060,12 @@ const __src_sets_town = (() => {
 // cast = lit and shadow-casting, glow = light sources).
 
 const { rng, lerp, noise1 } = __src_engine_util;
+const { vineLeaf, leafVeins } = __src_sets_foliage;
 const { smoothPath } = __src_rigs_shapes;
 const { textureWall, heightWall, cloudCanvas } = __src_engine_materials;
 const { paintRoom, interiors } = __src_sets_interiors;
 const { extrudePoly, extrudeRect, holeReveal, DEPTH } = __src_sets_depth;
+const { finish, tinted, windowIn, ageWall, services, spall, drawStreet, townBehind, blockWall } = __src_sets_architecture;
 const CONCRETE = ['#a99d89', '#9f9480', '#948874', '#ada390', '#91857a', '#a2977f'];
 
 // ------------------------------------------------------------ sky & far --
@@ -11214,7 +13143,7 @@ function sky(R, stops, { sun = [0.78, 0.16], warmth = 0, clouds = 0.5, cloudLit 
 }
 
 // Distant roofline of the town, flat-topped blocks and a minaret or two.
-function skyline(R, { depth = 0.3, y = 0, color = '#8f8578', seed = 3, haze = null, x0 = -3000, x1 = 16000, minarets = [] }) {
+function skyline(R, { depth = 0.3, y = 0, color = '#8f8578', seed = 3, haze = null, x0 = -3000, x1 = 16000, minarets = [], behind = {} }) {
   R.layer(depth);
   const draw = (c) => {
     const r = rng(seed);
@@ -11255,6 +13184,8 @@ function skyline(R, { depth = 0.3, y = 0, color = '#8f8578', seed = 3, haze = nu
     });
   }
   R.layer(1);
+  // and nearer than that, the blocks a street or two back
+  if (behind) townBehind(R, { wall: color, haze: haze?.[0] || color, seed: seed + 5, x0, x1, ...behind });
 }
 
 // Replays a draw function on a context with its fills forced to one colour.
@@ -11332,47 +13263,6 @@ function plume(R, x, y, t, { depth = 0.3, age = 1, color = [120, 105, 90], heigh
 // spec: { x, w, floors, fh, color, seed, torn: 0…1 (corner torn away),
 //         holes: [[fx, fy, r]], balcony: [floor, side], laundry, dishes,
 //         shutters, graffiti: [text, fx, fy, size, color], sign }
-// Render texture for a façade: patched repairs, blotches and hairline
-// cracks. Drawn once per building into its own canvas, then reused.
-const WEATHER = new Map();
-function weathering(w, H, seed) {
-  const key = `${w}x${H}:${seed}`;
-  let cv = WEATHER.get(key);
-  if (cv) return cv;
-  cv = document.createElement('canvas');
-  cv.width = Math.ceil(w);
-  cv.height = Math.ceil(H);
-  const c = cv.getContext('2d');
-  const r = rng(seed * 31 + 7);
-    for (let i = 0; i < Math.round(w / 45); i++) {
-      c.fillStyle = r() < 0.5 ? 'rgba(255,248,235,0.07)' : 'rgba(70,58,44,0.07)';
-      c.fillRect(r() * w, r() * H, 20 + r() * 70, 14 + r() * 50);
-    }
-    // blotchy render texture
-    for (let i = 0; i < Math.round((w * H) / 900); i++) {
-      c.fillStyle = `rgba(${r() < 0.5 ? '255,250,240' : '60,48,36'},${0.03 + r() * 0.04})`;
-      c.beginPath();
-      c.arc(r() * w, r() * H, 2 + r() * 7, 0, Math.PI * 2);
-      c.fill();
-    }
-    // hairline cracks
-    c.strokeStyle = 'rgba(50,40,32,0.28)';
-    c.lineWidth = 0.9;
-    for (let i = 0; i < Math.max(2, Math.round(w / 140)); i++) {
-      let cx0 = r() * w;
-      let cy0 = r() * H;
-      c.beginPath();
-      c.moveTo(cx0, cy0);
-      for (let k = 0; k < 5; k++) {
-        cx0 += (r() - 0.5) * 22;
-        cy0 += 8 + r() * 16;
-        c.lineTo(cx0, cy0);
-      }
-      c.stroke();
-    }
-  WEATHER.set(key, cv);
-  return cv;
-}
 
 // ------------------------------------------------------------ façades --
 // How thick a block's outer wall is (world units): enough to read as
@@ -11592,7 +13482,9 @@ function windowRect(spec, f, k) {
 }
 
 function block(R, spec, t = 0) {
-  const { x, w, floors, color = CONCRETE[0], seed = 1 } = spec;
+  const { x, w, floors, seed = 1 } = spec;
+  const color = spec.plain ? spec.color : tinted(spec.color || CONCRETE[0], seed);
+  const style = finish(seed);
   const fh = storeyH(spec);
   const H = floors * fh;
   const top = -H;
@@ -11631,14 +13523,8 @@ function block(R, spec, t = 0) {
       c.fillStyle = color;
       c.fill();
       c.clip();
-      // flats re-rendered in other colours over the years, one patch each
-      for (let i = 0; i < Math.round(w / 160); i++) {
-        c.fillStyle = r() < 0.5 ? 'rgba(255,244,225,0.10)' : 'rgba(120,96,80,0.10)';
-        const pf = Math.floor(r() * floors);
-        c.fillRect(x + r() * w * 0.8, -pf * fh - fh, w * (0.15 + r() * 0.25), fh);
-      }
       // the wall's material, over its colour
-      textureWall(c, mat, { seed: matSeed });
+      textureWall(c, mat, { seed: matSeed, alpha: mat === 'limestone' ? 0.85 : 0.5 });
       // bleached by sun at the top, dirtier towards the street
       const bleach = c.createLinearGradient(0, top, 0, 0);
       bleach.addColorStop(0, 'rgba(255,248,236,0.10)');
@@ -11647,23 +13533,11 @@ function block(R, spec, t = 0) {
       c.fillStyle = bleach;
       c.fillRect(x, top, w, H);
 
-      // weathering: sun-bleached and dirty render, patched repairs, cracks
-      c.fillStyle = 'rgba(60,50,40,0.08)';
-      for (let i = 0; i < 12; i++) c.fillRect(x + r() * w, top, 2 + r() * 10, H);
-      // (the fine texture is drawn once per building and reused every frame)
-      c.drawImage(weathering(w, H, seed), x, top);
-      for (let f = 0; f <= floors; f++) {
-        const sy = -f * fh - 6;
-        c.fillStyle = 'rgba(40,32,26,0.22)';
-        c.fillRect(x, sy, w, 8);
-        c.fillStyle = 'rgba(255,246,230,0.16)';
-        c.fillRect(x, sy, w, 1.5);
-        const under = c.createLinearGradient(0, sy + 8, 0, sy + 22);
-        under.addColorStop(0, 'rgba(30,22,16,0.22)');
-        under.addColorStop(1, 'rgba(30,22,16,0)');
-        c.fillStyle = under;
-        c.fillRect(x, sy + 8, w, 14);
-      }
+      // what the years have done to it
+      ageWall(c, x, top, w, H, fh, floors, seed, style, { dado: mat !== 'limestone' && !spec.shopFront });
+
+      // splinter marks in sprays
+      for (let k = 0; k < (spec.pocks ?? 3); k++) spall(c, x + r() * w, -r() * Math.min(H, fh * 2), 10 + r() * 12, 34 + r() * 24, r);
 
       // windows (and on the ground floor, a door or two)
       const cols = windowCols(spec);
@@ -11721,75 +13595,37 @@ function block(R, spec, t = 0) {
             c.fill();
             recess.push({ poly });
           } else {
-            c.fillStyle = kind < 0.55 ? '#211b17' : '#2b241f';
-            c.fillRect(wx, wy, ww, wh);
-            if (kind <= 0.55) paintRoom(c, wx, wy, ww, wh, seed * 31 + f * 17 + k * 5 + 1);
-            recess.push({ rect: [wx, wy, ww, wh], sill: true, open: kind <= 0.55, f });
-            // the depth of the wall: a lit jamb, a shadowed one, the lintel's shade
-            c.fillStyle = 'rgba(190,176,152,0.55)';
-            c.fillRect(wx, wy, 4, wh);
-            c.fillStyle = 'rgba(12,9,7,0.5)';
-            c.fillRect(wx + ww - 5, wy, 5, wh);
-            c.fillRect(wx, wy, ww, 6);
-            // a pale frame and a stone sill
-            c.strokeStyle = 'rgba(235,225,205,0.28)';
-            c.lineWidth = 2;
-            c.strokeRect(wx - 1, wy - 1, ww + 2, wh + 2);
-            c.fillStyle = 'rgba(0,0,0,0.25)';
-            c.fillRect(wx - 3, wy + wh, ww + 6, 4); // sill shadow
-            c.fillStyle = 'rgba(230,220,200,0.35)';
-            c.fillRect(wx - 5, wy + wh - 1, ww + 10, 3);
-            // rain has run down from the sill for years
-            const st = c.createLinearGradient(0, wy + wh, 0, wy + wh + 50);
-            st.addColorStop(0, 'rgba(60,50,40,0.16)');
-            st.addColorStop(1, 'rgba(60,50,40,0)');
-            c.fillStyle = st;
-            c.fillRect(wx + ww * 0.15, wy + wh + 2, ww * 0.7, 50);
-            const extra = r();
-            if (kind <= 0.55 && extra < 0.3) {
-              // a curtain still hanging, drawn half across
-              c.fillStyle = ['#7a5a48', '#5a6a6e', '#8a7a5a', '#6a4a5a'][Math.floor(r() * 4)];
-              c.globalAlpha = 0.8;
-              c.fillRect(wx + 2, wy + 2, ww * (0.3 + r() * 0.3), wh - 4);
-              c.globalAlpha = 1;
-            } else if (kind <= 0.55 && extra < 0.5) {
-              // the last of the glass, catching the sky
-              c.fillStyle = 'rgba(160,180,200,0.18)';
-              c.beginPath();
-              c.moveTo(wx, wy);
-              c.lineTo(wx + ww * 0.6, wy);
-              c.lineTo(wx, wy + wh * 0.7);
-              c.fill();
-            } else if (f === 0 && extra < 0.75) {
-              // ground-floor grille
-              c.strokeStyle = 'rgba(30,26,22,0.8)';
-              c.lineWidth = 1.5;
-              c.beginPath();
-              for (let gx = wx + 6; gx < wx + ww; gx += 8) {
-                c.moveTo(gx, wy);
-                c.lineTo(gx, wy + wh);
-              }
-              c.stroke();
-            }
-            if (kind > 0.7) {
-              // closed shutter, some slats missing
-              c.fillStyle = spec.shutter || '#7a6a55';
-              c.fillRect(wx, wy, ww, wh * (0.4 + r() * 0.6));
-              c.fillStyle = 'rgba(0,0,0,0.2)';
-              for (let s = wy + 4; s < wy + wh * 0.9; s += 6) c.fillRect(wx, s, ww, 1.5);
-            } else if (kind > 0.55) {
-              // plastic sheet over the window, sagging
-              c.fillStyle = 'rgba(180,190,200,0.35)';
-              c.beginPath();
-              c.moveTo(wx, wy);
-              c.lineTo(wx + ww, wy);
-              c.lineTo(wx + ww, wy + wh);
-              c.quadraticCurveTo(wx + ww / 2, wy + wh - 10, wx, wy + wh);
-              c.fill();
+            const how = kind <= 0.55 ? (f === 0 ? 'grille' : 'glass') : kind < 0.63 ? 'sheet' : kind < 0.68 ? 'blocks' : 'shutter';
+            const rect = [wx, wy, ww, wh];
+            const ws = seed * 31 + f * 17 + k * 5 + 1;
+            windowIn(c, rect, how, spec.shutter ? { ...style, shutter: spec.shutter } : style, ws, (cc) => paintRoom(cc, wx, wy, ww, wh, ws));
+            recess.push({ rect, sill: true, open: kind <= 0.55, f, joinery: style.joinery });
+            if (how === 'grille') {
+              // iron bars at street level, bowed out at the foot
+              c.strokeStyle = 'rgba(12,9,8,0.35)';
+              c.lineWidth = 2;
+              const bars = (o) => {
+                c.beginPath();
+                for (let gx = wx + 7; gx < wx + ww - 2; gx += 10) {
+                  c.moveTo(gx + o, wy + o);
+                  c.lineTo(gx + o, wy + wh - 14);
+                  c.quadraticCurveTo(gx + o, wy + wh - 6, gx + o + (gx - wx - ww / 2) * 0.06, wy + wh + 1);
+                }
+                for (const gy of [0.3, 0.7]) {
+                  c.moveTo(wx - 1 + o, wy + wh * gy + o);
+                  c.lineTo(wx + ww + 1 + o, wy + wh * gy + o);
+                }
+                c.stroke();
+              };
+              bars(2.5);
+              c.strokeStyle = '#3a332d';
+              c.lineWidth = 1.8;
+              bars(0);
             }
           }
         }
       }
+      if (!spec.shopFront) services(c, x, w, fh, floors, cols, seed, doorCols);
 
       // shell holes with rebar
       for (const [fx, fy, hr] of spec.holes || []) {
@@ -11824,18 +13660,6 @@ function block(R, spec, t = 0) {
           c.moveTo(hx + Math.cos(a) * hr * 0.9, hy + Math.sin(a) * hr * 0.8);
           c.quadraticCurveTo(hx + Math.cos(a) * hr * 0.5, hy + Math.sin(a) * hr * 0.4 + 8, hx + Math.cos(a) * hr * 0.2, hy + Math.sin(a) * hr * 0.3 + 18);
           c.stroke();
-        }
-      }
-
-      // bullet pocks in clusters
-      c.fillStyle = 'rgba(40,32,26,0.55)';
-      for (let k = 0; k < (spec.pocks ?? 3); k++) {
-        const cx = x + r() * w;
-        const cy = top + r() * H;
-        for (let i = 0; i < 14; i++) {
-          c.beginPath();
-          c.arc(cx + (r() - 0.5) * 70, cy + (r() - 0.5) * 50, 1.5 + r() * 2, 0, Math.PI * 2);
-          c.fill();
         }
       }
 
@@ -12001,75 +13825,9 @@ function shade(hex, k) {
   return `rgb(${Math.min(255, ((n >> 16) & 255) * k) | 0},${Math.min(255, ((n >> 8) & 255) * k) | 0},${Math.min(255, (n & 255) * k) | 0})`;
 }
 
-// The street itself: asphalt, a pavement kerb, dust.
-function street(R, x0, x1, { color = '#6e6559', pave = '#8a8072' } = {}) {
-  const seen = (x) => Math.abs(x - R.cam.x) < 1500;
-  R.paint((c) => {
-    // the pavement: worn slabs with dark joints
-    c.fillStyle = pave;
-    c.fillRect(x0, -4, x1 - x0, 8);
-    const r = rng(8);
-    c.fillStyle = 'rgba(40,32,26,0.35)';
-    for (let x = x0; x < x1; x += 46 + r() * 20) if (seen(x)) c.fillRect(x, -4, 1.5, 8); // (a cheap stream: fine to run it all)
-    // the kerb stone, lit on top
-    c.fillStyle = '#9d9383';
-    c.fillRect(x0, 3, x1 - x0, 5);
-    c.fillStyle = 'rgba(255,250,235,0.18)';
-    c.fillRect(x0, 3, x1 - x0, 1.2);
-    // asphalt
-    c.fillStyle = color;
-    c.fillRect(x0, 8, x1 - x0, 500);
-    const road = c.createLinearGradient(0, 8, 0, 120);
-    road.addColorStop(0, 'rgba(0,0,0,0.18)');
-    road.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = road;
-    c.fillRect(x0, 8, x1 - x0, 112);
-  });
-  // the road's surface and the pavement slabs, with their relief (only what
-  // the camera can see)
-  const vx0 = Math.max(x0, R.cam.x - 1600);
-  const vx1 = Math.min(x1, R.cam.x + 1600);
-  if (vx1 > vx0) {
-    R.surface((c) => c.rect(vx0, 8, vx1 - vx0, 500), 'asphalt', { scale: 1.1, seed: 2 });
-    R.surface((c) => c.rect(vx0, -4, vx1 - vx0, 7), 'pavers', { scale: 0.5, seed: 1, alpha: 0.8 });
-  }
-  R.paint((c) => {
-    // patches of newer tarmac, and cracks (each strip seeded by its own x,
-    // so what's drawn doesn't depend on what's on screen)
-    for (let x = x0; x < x1; x += 60) {
-      if (!seen(x)) continue;
-      const q = rng(Math.floor(x) * 13 + 5);
-      if (q() < 0.12) {
-        c.fillStyle = 'rgba(30,28,26,0.22)';
-        c.fillRect(x, 16 + q() * 50, 50 + q() * 120, 12 + q() * 20);
-      }
-      if (q() < 0.3) {
-        c.strokeStyle = 'rgba(30,24,20,0.35)';
-        c.lineWidth = 1;
-        c.beginPath();
-        let cx = x;
-        let cy = 14 + q() * 60;
-        c.moveTo(cx, cy);
-        for (let k = 0; k < 4; k++) {
-          cx += 10 + q() * 20;
-          cy += (q() - 0.5) * 10;
-          c.lineTo(cx, cy);
-        }
-        c.stroke();
-      }
-      // grit, stones and litter along the kerb
-      for (let gx = x; gx < x + 60; gx += 11) {
-        if (q() < 0.4) {
-          c.fillStyle = `rgba(${150 + q() * 40},${140 + q() * 30},${120 + q() * 30},0.7)`;
-          c.fillRect(gx, 8 + q() * 10, 2 + q() * 3, 2);
-        }
-        if (q() < 0.02) {
-          c.fillStyle = q() < 0.5 ? 'rgba(220,215,200,0.6)' : 'rgba(80,110,140,0.5)';
-          c.fillRect(gx, 10 + q() * 30, 6 + q() * 6, 3); // a scrap of paper or plastic
-        }
-      }
-    }
-  });
+// The street itself: pavement, kerb and road (drawn in architecture.js).
+function street(R, x0, x1, opts) {
+  drawStreet(R, x0, x1, opts);
 }
 
 // Wooden electricity poles along the street, some leaning after years of
@@ -12261,69 +14019,124 @@ function motes(R, camX, t, strength = 1) {
 
 // A heap of broken slabs. Returns nothing; collision is added separately.
 function rubble(R, x, w, h, { seed = 5, color = '#a89b86', rebar = true, cast = true } = {}) {
-  const draw = (c) => {
-    const r = rng(seed);
-    c.fillStyle = color;
-    c.beginPath();
-    const pts = [[x - 10, 2]];
-    const n = 9;
-    for (let i = 1; i < n; i++) {
-      const k = i / n;
-      pts.push([x + k * w + (r() - 0.5) * 16, -h * Math.sin(k * Math.PI) * (0.75 + r() * 0.35)]);
-    }
-    pts.push([x + w + 10, 2]);
-    // the heap goes back as far as it goes across, near enough
-    extrudePoly(c, pts, 14, { color: hexOf(color) });
-    c.fillStyle = color;
-    c.beginPath();
-    c.moveTo(...pts[0]);
-    for (const p of pts.slice(1)) c.lineTo(...p);
-    c.closePath();
-    c.fill();
-    // slab edges and chunks
-    for (let i = 0; i < 7; i++) {
-      const sx = x + r() * w;
-      const sy = -r() * h * 0.8;
-      c.save();
-      c.translate(sx, sy);
-      c.rotate((r() - 0.5) * 1.2);
-      const cc = shade(color.startsWith('#') ? color : '#a89b86', 0.75 + r() * 0.35);
-      const cw = 40 + r() * 30;
-      const cx0 = -20 - r() * 20;
-      const ch = 10 + r() * 6;
-      extrudeRect(c, cx0, -6, cw, ch, 8, { top: 'rgba(255,248,235,0.22)', side: 'rgba(0,0,0,0.35)' });
-      c.fillStyle = cc;
-      c.fillRect(cx0, -6, cw, ch);
-      c.restore();
-    }
-    if (rebar) {
-      c.strokeStyle = '#4a3b2e';
-      c.lineWidth = 2;
-      for (let i = 0; i < 5; i++) {
-        const rx = x + r() * w;
-        const ry = -h * (0.4 + r() * 0.5);
+  const col = hexOf(color);
+  const cv = heapImage(w, h, seed, col, rebar);
+  const draw = (c) => c.drawImage(cv, x - 40, -h * 1.12 - 70, w + 80, h * 1.12 + 78);
+  if (cast) R.cast(draw);
+  else R.paint(draw);
+}
+// A heap, drawn once: the mass of it in shade, then slabs, blocks and
+// broken tile thrown over it from the back to the front, every piece with a
+// lit top edge, a shadow under it and dust in its hollows.
+const HEAPS = new Map();
+function heapImage(w, h, seed, color, rebar) {
+  const key = `${w}|${h}|${seed}|${color}|${rebar}`;
+  let cv = HEAPS.get(key);
+  if (cv) return cv;
+  const k = Math.min(1.3, 2000 / (w + 80));
+  cv = document.createElement('canvas');
+  cv.width = Math.ceil((w + 80) * k);
+  cv.height = Math.ceil((h * 1.12 + 78) * k);
+  const c = cv.getContext('2d');
+  c.setTransform(k, 0, 0, k, 40 * k, (h * 1.12 + 70) * k);
+  const r = rng(seed);
+  const pts = [[-10, 3]];
+  for (let i = 1; i < 9; i++) {
+    const u = i / 9;
+    pts.push([u * w + (r() - 0.5) * 16, -h * Math.sin(u * Math.PI) * (0.75 + r() * 0.35)]);
+  }
+  pts.push([w + 10, 3]);
+  const topAt = (px) => {
+    for (let i = 0; i < pts.length - 1; i++) if (px >= pts[i][0] && px <= pts[i + 1][0]) return lerp(pts[i][1], pts[i + 1][1], (px - pts[i][0]) / (pts[i + 1][0] - pts[i][0] || 1));
+    return 0;
+  };
+  // rebar behind, so the pieces sit in front of it
+  const bars = (n, a) => {
+    c.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const rx = w * (0.12 + r() * 0.76);
+      const ry = topAt(rx) * (0.7 + r() * 0.25);
+      const bx = (r() - 0.5) * 50;
+      const up = 26 + r() * 34;
+      const kx = (r() - 0.5) * 34;
+      for (const [o, st, lw] of [[1.2, 'rgba(20,12,8,0.45)', 2.6], [0, a, 2.1], [-0.6, 'rgba(214,150,104,0.4)', 0.7]]) {
+        c.strokeStyle = st;
+        c.lineWidth = lw;
         c.beginPath();
-        c.moveTo(rx, ry);
-        c.quadraticCurveTo(rx + (r() - 0.5) * 30, ry - 20, rx + (r() - 0.5) * 50, ry - 30 - r() * 30);
+        c.moveTo(rx + o, ry);
+        c.quadraticCurveTo(rx + kx + o, ry - up * 0.6, rx + bx + o, ry - up);
         c.stroke();
       }
     }
   };
-  if (cast) R.cast(draw);
-  else R.paint(draw);
-  // the broken concrete's grain and relief over the whole heap
-  const q = rng(seed);
-  const pts = [[x - 10, 2]];
-  for (let i = 1; i < 9; i++) {
-    const k = i / 9;
-    pts.push([x + k * w + (q() - 0.5) * 16, -h * Math.sin(k * Math.PI) * (0.75 + q() * 0.35)]);
+  if (rebar) bars(5, '#5a4030');
+  extrudePoly(c, pts, 12, { color });
+  c.beginPath();
+  c.moveTo(...pts[0]);
+  for (const p of pts.slice(1)) c.lineTo(...p);
+  c.closePath();
+  const g = c.createLinearGradient(0, -h, 0, 2);
+  g.addColorStop(0, shade(color, 0.92));
+  g.addColorStop(1, shade(color, 0.58));
+  c.fillStyle = g;
+  c.fill();
+  // the pieces
+  const n = Math.round((w * h) / 210 + w / 9);
+  const bits = [];
+  for (let i = 0; i < n; i++) {
+    const px = r() * w;
+    const top = topAt(px);
+    bits.push([px, top * Math.pow(r(), 0.8), r(), r(), r(), r()]);
   }
-  pts.push([x + w + 10, 2]);
-  R.surface((c) => {
-    c.moveTo(...pts[0]);
-    for (const p of pts.slice(1)) c.lineTo(...p);
+  bits.sort((a, b) => a[1] - b[1]);
+  for (const [px, py, a, b, d, e] of bits) {
+    const big = a * a;
+    const near = 0.7 + 0.5 * (1 + py / (h + 1));
+    const cw = (6 + big * a * Math.min(96, w * 0.3)) * near;
+    const ch = (4 + b * 6 + big * 7) * near;
+    const kind = d;
+    const t = 0.5 + e * 0.32 + 0.17 * Math.min(1, -py / (h + 1)); // (paler where the sun gets at it)
+    c.save();
+    c.translate(px, Math.min(py, -ch * 0.4));
+    c.rotate((b - 0.5) * (big > 0.4 ? 0.9 : 1.6));
+    c.fillStyle = 'rgba(18,12,8,0.3)';
+    c.beginPath();
+    c.ellipse(2, ch * 0.55, cw * 0.56, ch * 0.42, 0, 0, Math.PI * 2);
+    c.fill();
+    const face = kind < 0.05 ? '#93705a' : kind < 0.065 ? '#7f8f92' : null; // brick, a bathroom tile
+    const poly = [[-cw / 2, -ch / 2 + e * 2], [cw / 2 - b * 4, -ch / 2], [cw / 2, ch / 2 - a * 3], [cw * 0.1, ch / 2 + 1], [-cw / 2 + e * 5, ch / 2]];
+    extrudePoly(c, poly, 5 * near, { color: face || color, topK: 1.18 * t, sideK: 0.5 * t });
+    c.fillStyle = shade(face || color, t);
+    c.beginPath();
+    poly.forEach((p, i) => (i ? c.lineTo(...p) : c.moveTo(...p)));
     c.closePath();
-  }, 'concrete', { scale: 0.8, seed: 3, alpha: 0.9 });
+    c.fill();
+    c.strokeStyle = 'rgba(255,248,230,0.26)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(...poly[0]);
+    c.lineTo(...poly[1]);
+    c.stroke();
+    if (cw > 34 && kind > 0.72) {
+      // a block's hollow cores, or the ends of the mesh in a slab
+      c.fillStyle = 'rgba(24,16,12,0.5)';
+      for (let i = 0; i < 3; i++) c.fillRect(-cw * 0.36 + i * cw * 0.26, -ch * 0.18, cw * 0.15, ch * 0.42);
+    }
+    c.restore();
+  }
+  if (rebar) bars(3, '#4a3426');
+  // dust over everything, thicker low down
+  c.globalCompositeOperation = 'source-atop';
+  const dg = c.createLinearGradient(0, -h, 0, 4);
+  dg.addColorStop(0, 'rgba(255,246,224,0.07)');
+  dg.addColorStop(0.7, 'rgba(0,0,0,0)');
+  dg.addColorStop(1, 'rgba(24,16,12,0.3)');
+  c.fillStyle = dg;
+  c.fillRect(-40, -h * 1.12 - 70, w + 80, h * 1.12 + 78);
+  c.globalCompositeOperation = 'source-over';
+  if (HEAPS.size > 40) HEAPS.clear();
+  HEAPS.set(key, cv);
+  return cv;
 }
 
 // The sniper curtain: sheets and blankets on a wire across the gap. The
@@ -12488,9 +14301,13 @@ function vine(R, x, t, { wallH = 110, lush = 1, ripe = false } = {}) {
       const ly = -k * (wallH + 60) - 10 + (r() - 0.5) * 30;
       const sway = Math.sin(t * 1.4 + i) * 1.5;
       c.fillStyle = r() < 0.5 ? '#5f7a3a' : '#6d8a44';
-      c.beginPath();
-      c.ellipse(lx + sway, ly, 11, 9, r() * 3, 0, Math.PI * 2);
-      c.fill();
+      const rot = (r() - 0.5) * 2.4;
+      c.save();
+      c.translate(lx + sway, ly - 8);
+      c.rotate(rot);
+      vineLeaf(c, 21);
+      leafVeins(c, 21, 'rgba(24,40,12,0.3)');
+      c.restore();
     }
     // small bunches of grapes
     for (let b = 0; b < 3; b++) {
@@ -12645,11 +14462,7 @@ function deadOlive(R, x) {
 function lowWall(R, x, w, h = 70, color = '#a3967f') {
   R.cast((c) => {
     extrudeRect(c, x, -h, w, h, 16, { color: hexOf(color) });
-    c.fillStyle = color;
-    c.fillRect(x, -h, w, h);
-    c.fillStyle = 'rgba(0,0,0,0.15)';
-    for (let i = 0; i < w; i += 36) c.fillRect(x + i, -h, 2, h);
-    c.fillRect(x, -h / 2, w, 2);
+    blockWall(c, x, w, h, hexOf(color));
   });
 }
 
@@ -13434,6 +15247,7 @@ const __src_story_act2r_set = (() => {
 const { lerp, clamp, rng, mixc, smooth } = __src_engine_util;
 const T = __src_sets_town;
 const { horizon, rgbOf } = __src_sets_horizon;
+const { alleyImage, ageWall, windowIn, finish, spall, onceImage, blockWall, tinted } = __src_sets_architecture;
 const { depthCast, deepScenery, figureBox } = __src_engine_dof;
 const { DEPTH, extrudePoly, extrudeRect } = __src_sets_depth;
 const A = __src_sets_ambient;
@@ -13568,36 +15382,8 @@ function laneGap(R, x0, x1, { watch = 0, t = 0, seed = 1 } = {}) {
     c.lineTo(bx + 72, vy - 198);
     c.quadraticCurveTo(bx + 62, vy - 202 + Math.sin(t * 3 + 1) * 2, bx + 52, vy - 200);
     c.fill();
-    // road narrowing to the hill
-    c.fillStyle = '#7a6a5c';
-    c.beginPath();
-    c.moveTo(x0, 4);
-    c.lineTo(xc - 18, vy + 6);
-    c.lineTo(xc + 18, vy + 6);
-    c.lineTo(x1, 4);
-    c.fill();
-    // receding walls either side, their inner faces in shade
-    const side = (edge, dir, col) => {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(edge, 4);
-      c.lineTo(edge, -560);
-      c.lineTo(xc + dir * 60, vy - 220);
-      c.lineTo(xc + dir * 60, vy + 6);
-      c.closePath();
-      c.fill();
-      c.fillStyle = 'rgba(24,18,16,0.5)';
-      for (let i = 0; i < 4; i++) {
-        const k = i / 4 + 0.1;
-        const wx = lerp(edge, xc + dir * 60, k);
-        for (let f = 0; f < 3; f++) {
-          const wy = lerp(lerp(-500, vy - 200, k), lerp(-70, vy - 10, k), f / 3 + 0.1);
-          c.fillRect(wx - 6 * (1 - k), wy, 12 * (1 - k) + 2, 24 * (1 - k) + 3);
-        }
-      }
-    };
-    side(x0, -1, '#6f6358');
-    side(x1, 1, '#83766a');
+    // the walls either side, going back towards it
+    alleyImage(c, x0, x1, { seed: seed + 2, vy, lit: '#c4936a', shade: '#75645c', ground: '#9a7d62', haze: '#e0a880', hole: '#2a201d' });
     // the window glint: a scope catching the sun
     c.bx = bx;
   });
@@ -13733,13 +15519,16 @@ function burntCar(R, x, w = 240) {
     c.closePath();
     c.fill();
     // rust patches and soot
+    c.save();
+    c.clip(); // (on the body, not the air round it)
     const r = rng(x | 0);
-    for (let i = 0; i < 16; i++) {
-      c.fillStyle = r() < 0.5 ? 'rgba(130,64,34,0.55)' : 'rgba(20,16,14,0.6)';
+    for (let i = 0; i < 40; i++) {
+      c.fillStyle = r() < 0.5 ? 'rgba(130,64,34,0.4)' : 'rgba(20,16,14,0.45)';
       c.beginPath();
-      c.ellipse(x + 10 + r() * (w - 20), -30 - r() * 60, 6 + r() * 16, 4 + r() * 8, r() * 3, 0, Math.PI * 2);
+      c.ellipse(x + 10 + r() * (w - 20), -30 - r() * 60, 3 + r() * 12, 2 + r() * 6, r() * 3, 0, Math.PI * 2);
       c.fill();
     }
+    c.restore();
     // empty window frames
     c.fillStyle = '#14100e';
     c.beginPath();
@@ -13929,7 +15718,7 @@ function fieldHospital(R, x0, x1, t) {
 // shoulder-width. Drawn over the player, who crawls beneath it.
 function crawlWall(R) {
   const [x0, x1] = X.crawl;
-  R.cast((c) => {
+  R.cast((cc) => onceImage(cc, 'act2r-crawl', [x0 - 40, -360, x1 - x0 + 110, 366], (c) => {
     const r = rng(52);
     const pts = [[x0 - 30, 2], [x0 - 20, -300], [x0 + 40, -340], [x1 - 20, -310], [x1 + 30, -260], [x1 + 40, 2], [x1 - 6, 2]];
     // the gap: a ragged lip of concrete hanging over it
@@ -13944,8 +15733,37 @@ function crawlWall(R) {
     for (let i = 1; i < pts.length; i++) c.lineTo(...pts[i]);
     c.closePath();
     c.fill();
-    c.fillStyle = 'rgba(0,0,0,0.18)';
-    for (let i = 0; i < 6; i++) c.fillRect(x0 + r() * (x1 - x0), -300 + r() * 220, 30 + r() * 30, 3);
+    c.save();
+    c.clip();
+    // it was the front of a house: its blocks show where the render went when
+    // it came down, and one window of it is still in there, out of true
+    c.save();
+    c.translate(x0 - 40, 0);
+    blockWall(c, 0, x1 - x0 + 90, 345, '#998c76');
+    c.restore();
+    c.fillStyle = tinted('#a5977f', 5);
+    c.beginPath();
+    const ed = rng(77);
+    c.moveTo(x0 - 30, -118);
+    for (let k = 0; k <= 12; k++) c.lineTo(x0 - 30 + ((x1 - x0 + 70) * k) / 12, -128 - ed() * 44 - Math.sin(k) * 14);
+    c.lineTo(x1 + 40, -350);
+    c.lineTo(x0 - 30, -350);
+    c.fill();
+    c.save();
+    c.clip();
+    ageWall(c, x0 - 30, -350, x1 - x0 + 70, 350, 400, 0, 91, finish(5), { dado: false });
+    spall(c, x0 + 130, -230, 20, 40, rng(4));
+    c.translate(x0 + 60, -240);
+    c.rotate(-0.09);
+    windowIn(c, [-37, -54, 74, 107], 'shutter', finish(4), 12, null);
+    c.restore();
+    const shade0 = c.createLinearGradient(0, -340, 0, 0);
+    shade0.addColorStop(0, 'rgba(255,244,220,0.08)');
+    shade0.addColorStop(0.5, 'rgba(0,0,0,0)');
+    shade0.addColorStop(1, 'rgba(24,16,12,0.42)');
+    c.fillStyle = shade0;
+    c.fillRect(x0 - 40, -350, x1 - x0 + 90, 356);
+    c.restore();
     c.strokeStyle = '#3e3126';
     c.lineWidth = 2;
     for (let i = 0; i < 6; i++) {
@@ -13955,7 +15773,7 @@ function crawlWall(R) {
       c.quadraticCurveTo(rx + 6, -40, rx - 4, -30 - r() * 8);
       c.stroke();
     }
-  });
+  }));
 }
 
 // A first-floor balcony (its slab 224 up, over the ground-floor door), the rail
@@ -14080,7 +15898,7 @@ function guttedFlat(R, x) {
 function ruin(R, t, cut) {
   const [x0, x1] = X.ruin;
   const w = x1 - x0;
-  R.paint((c) => {
+  R.paint((cc) => onceImage(cc, 'act2r-ruin', [x0 - 20, -560, w + 90, 570], (c) => {
     // the torn outline has a thickness: the broken top edges and the right-hand
     // end of the standing walls, 28 deep, behind the façade
     extrudePoly(c, [[x0, 4], [x0, -520], [x0 + w * 0.45, -520], [x0 + w * 0.6, -430], [x0 + w * 0.8, -300], [x1, -220], [x1, 4]], 28, { color: '#8f846f' });
@@ -14095,6 +15913,17 @@ function ruin(R, t, cut) {
     c.lineTo(x1, 4);
     c.closePath();
     c.fill();
+    c.save();
+    c.clip();
+    ageWall(c, x0, -520, w, 520, 224, 2, 77, finish(5), { dado: false });
+    const g0 = c.createLinearGradient(0, -520, 0, 0);
+    g0.addColorStop(0, 'rgba(255,244,220,0.08)');
+    g0.addColorStop(1, 'rgba(30,20,14,0.34)');
+    c.fillStyle = g0;
+    c.fillRect(x0, -520, w, 524);
+    spall(c, x0 + w * 0.35, -330, 22, 60, rng(8));
+    spall(c, x0 + w * 0.62, -150, 16, 44, rng(9));
+    c.restore();
     // the slabs, sagging towards the street
     c.fillStyle = '#6f6656';
     for (const [y, drop] of [[-380, 60], [-250, 90], [-130, 40]]) {
@@ -14126,7 +15955,7 @@ function ruin(R, t, cut) {
     // windows on the standing half
     c.fillStyle = '#1c1714';
     // (74 x 107, the sill 86 above its floor; storeys of 224)
-    for (const [wx, fl] of [[x0 + 10, 0], [x0 + 10, 1], [x0 + 100, 1]]) c.fillRect(wx, -fl * 224 - 86 - 107, 74, 107);
+for (const [wx, fl, kind] of [[x0 + 10, 0, 'grille'], [x0 + 10, 1, 'glass'], [x0 + 100, 1, 'sheet']]) windowIn(c, [wx, -fl * 224 - 86 - 107, 74, 107], kind, finish(5), 40 + fl + (wx | 0), null);
     // the doorway: 92 wide, 205 tall
     c.fillStyle = '#0b0908';
     c.fillRect(X.ruinDoor - 46, -205, 92, 205);
@@ -14143,17 +15972,7 @@ function ruin(R, t, cut) {
     c.lineTo(X.ruinDoor - 46, 0);
     c.fill();
     c.restore();
-  });
-  R.surface((c) => {
-    c.moveTo(x0, 4);
-    c.lineTo(x0, -520);
-    c.lineTo(x0 + w * 0.45, -520);
-    c.lineTo(x0 + w * 0.6, -430);
-    c.lineTo(x0 + w * 0.8, -300);
-    c.lineTo(x1, -220);
-    c.lineTo(x1, 4);
-    c.closePath();
-  }, 'concrete', { scale: 1.25, seed: 2 });
+  }));
   if (cut > 0)
     R.paint((c) => {
       // inside: a dark room and the slab that fell into it, a ramp up to the
@@ -14182,48 +16001,16 @@ function schoolStreet(R, g, t) {
   const vy = -86;
   const at = (k) => ({ s: 1 / (1 + 3.4 * k), x: xc, y: lerp(4, vy, 1 - 1 / (1 + 3.4 * k)) });
   const road = (c) => {
-    // far end: the checkpoint in the last of the light
-    c.fillStyle = '#5a5058';
-    c.fillRect(x0 + 60, vy - 140, x1 - x0 - 120, 150);
-    // road, long and flat
-    c.fillStyle = '#6f6356';
-    c.beginPath();
-    c.moveTo(x0, 4);
-    c.lineTo(xc - 26, vy);
-    c.lineTo(xc + 26, vy);
-    c.lineTo(x1, 4);
-    c.fill();
+    alleyImage(c, x0, x1, { seed: 21, vy, height: 560, lit: '#c08f66', shade: '#6f5d5a', ground: '#8f745c', haze: '#d9a37c', hole: '#2a201d', wash: false });
     // the centre line, still there
-    c.strokeStyle = 'rgba(210,200,170,0.35)';
+    c.strokeStyle = 'rgba(230,214,178,0.4)';
     c.lineWidth = 2;
     c.setLineDash([14, 18]);
     c.beginPath();
     c.moveTo(xc, 4);
-    c.lineTo(xc, vy);
+    c.lineTo(xc, vy + 14);
     c.stroke();
     c.setLineDash([]);
-    // receding façades
-    const side = (edge, dir, col) => {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(edge, 4);
-      c.lineTo(edge, -560);
-      c.lineTo(xc + dir * 34, vy - 150);
-      c.lineTo(xc + dir * 34, vy);
-      c.closePath();
-      c.fill();
-      c.fillStyle = 'rgba(22,18,16,0.55)';
-      for (let i = 0; i < 6; i++) {
-        const k = i / 6 + 0.06;
-        const wx = lerp(edge, xc + dir * 34, k);
-        for (let f = 0; f < 3; f++) {
-          const wy = lerp(lerp(-500, vy - 140, k), lerp(-70, vy - 10, k), f / 3 + 0.1);
-          c.fillRect(wx - 6 * (1 - k), wy, 12 * (1 - k) + 2, 22 * (1 - k) + 3);
-        }
-      }
-    };
-    side(x0, -1, '#7d7064');
-    side(x1, 1, '#6c6158');
     // the checkpoint: sandbags, concrete blocks, a flag, a watchtower, a soldier
     const e = at(1);
     c.save();
@@ -14266,7 +16053,7 @@ function schoolStreet(R, g, t) {
     c.restore();
     void e;
   };
-  deepScenery(R, road, [x0, vy - 160, x1, 4], xc, vy, x1 - x0, g.settings.get('dof') || 'bokeh');
+  deepScenery(R, road, [x0, -640, x1, 8], xc, vy, x1 - x0, g.settings.get('dof') || 'bokeh');
   // Ahmad, halfway, under the blanket Um Said put over him: a dark shape
   // at a distance, and nothing more.
   const m = at(0.3);
@@ -14345,7 +16132,7 @@ function drawStreet(R, g) {
     lite: g.settings.get('quality') === 'low',
   });
   T.plume(R, 1600, 60, t, { depth: 0.18, age: 1, height: 360, width: 60, alpha: 0.4, color: [80, 74, 78] });
-  T.skyline(R, { depth: 0.32, y: 40, color: mixc([143, 132, 116], [96, 84, 96], k).map(Math.round).reduce((s, v) => s + v.toString(16).padStart(2, '0'), '#'), seed: 19, haze: ['#cfae96', 0.18] });
+  T.skyline(R, { depth: 0.32, y: 40, color: mixc([143, 132, 116], [96, 84, 96], k).map(Math.round).reduce((s, v) => s + v.toString(16).padStart(2, '0'), '#'), seed: 19, haze: ['#cfae96', 0.18], behind: { far: 0.3 } });
 
   // swifts, screaming in loose parties over the rooftops
   if (a.swiftsAt && t - a.swiftsAt < 6) {
@@ -14585,6 +16372,7 @@ const __src_sets_farewell = (() => {
 // a man 170 tall. Everything solid is given thickness drawn behind its face,
 // in the game's one oblique direction (depth.js).
 
+const { drawCrown, vineLeaf } = __src_sets_foliage;
 const { rng, lerp, clamp, mixc } = __src_engine_util;
 const T = __src_sets_town;
 const { horizon } = __src_sets_horizon;
@@ -15100,7 +16888,7 @@ function nomansLook(g, k = 0) {
       highs: [lerp(1.0, 1.05, k), 1.0, lerp(1.02, 0.94, k)],
     },
     // a pale breath lying along the street: low and cool
-    fog: { density: lerp(0.38, 0.22, k), height: 150, color: mixc([0.7, 0.73, 0.78], [0.8, 0.74, 0.7], k) },
+    fog: { density: lerp(0.24, 0.15, k), height: 130, color: mixc([0.7, 0.73, 0.78], [0.8, 0.74, 0.7], k) },
     fade: g.a?.endFade || 0,
   };
 }
@@ -15337,7 +17125,7 @@ function drawNomans(R, g, { k = 0, t = g?.time ?? 0, maher = 'dignity', lifted =
       lite: g?.settings?.get?.('quality') === 'low',
     });
     // the town beyond, flat roofs and a minaret, drawn pale into the haze
-    T.skyline(R, { depth: 0.3, y: 14, color: '#9ea2a8', seed: 52, x0: -1200, x1: 7200, minarets: [1500, 4200], haze: [rgbHex(haze), 0.55] });
+    T.skyline(R, { depth: 0.3, y: 14, color: '#9ea2a8', seed: 52, x0: -1200, x1: 7200, minarets: [1500, 4200], haze: [rgbHex(haze), 0.55], behind: { far: 0.6 } });
   });
   // one thin thread of smoke, a long way off
   farShift(R, origin, () => T.plume(R, 2300, 20, t, { depth: 0.3, age: 1, color: [196, 196, 198], height: 330, width: 70, alpha: 0.5 }));
@@ -15453,19 +17241,13 @@ function cemeteryLook(g, k = 0) {
   };
 }
 
-// a heart-lobed vine leaf, pointing down, at (x, y), size s
+// a vine leaf hanging at (x, y), size s
 function leaf(c, x, y, s, rot) {
   c.save();
   c.translate(x, y);
   c.rotate(rot);
-  c.beginPath();
-  c.moveTo(0, s);
-  c.bezierCurveTo(-s * 1.1, s * 0.6, -s * 1.25, -s * 0.55, -s * 0.38, -s * 0.5);
-  c.lineTo(-s * 0.12, -s * 0.95);
-  c.lineTo(s * 0.12, -s * 0.5);
-  c.lineTo(s * 0.38, -s * 0.5);
-  c.bezierCurveTo(s * 1.25, -s * 0.55, s * 1.1, s * 0.6, 0, s);
-  c.fill();
+  c.translate(0, -s * 0.9);
+  vineLeaf(c, s * 1.9);
   c.restore();
 }
 
@@ -15679,21 +17461,20 @@ function dapples(R, t) {
 // A fruit tree behind the wall: a trunk, a mass of canopy.
 function orchardTrees(R, depth, baseY, size, color, seed, step, hazeCol, hazeA, light = 0) {
   R.layer(depth);
+  const lit = mixHex(color, '#c2cf7c', 0.55 + light * 0.3);
+  const opts = (v) => ({ seed: seed * 10 + v, leaf: 6.5, clumps: 11, dark: mixHex(color, '#1c2c18', 0.55), mid: color, lit });
   const draw = (c, col) => {
     cells(R, depth, step, seed, (i, x, r) => {
       const h = size * (0.7 + r() * 0.6);
       const cx = x + step * (0.2 + r() * 0.6);
       c.fillStyle = col || '#3a2c20';
-      c.fillRect(cx - h * 0.04, baseY - h * 0.38, h * 0.08, h * 0.4);
-      const blobs = 7;
-      for (let b = 0; b < blobs; b++) {
-        const a = (b / blobs) * Math.PI * 2 + r();
-        const rr = h * (0.2 + r() * 0.14);
-        c.fillStyle = col || mixHex(color, '#8da552', r() * 0.35 * (0.4 + light));
-        c.beginPath();
-        c.arc(cx + Math.cos(a) * h * 0.26, baseY - h * 0.62 + Math.sin(a) * h * 0.2, rr, 0, Math.PI * 2);
-        c.fill();
-      }
+      c.fillRect(cx - h * 0.03, baseY - h * 0.42, h * 0.06, h * 0.44);
+      const v = Math.floor(r() * 4);
+      if (!col) return drawCrown(c, cx, baseY - h * 0.64, 96, 70, opts(v), h / 190);
+      c.fillStyle = col;
+      c.beginPath();
+      c.ellipse(cx, baseY - h * 0.64, h * 0.46, h * 0.33, 0, 0, Math.PI * 2);
+      c.fill();
     });
   };
   R.paint((c) => draw(c, null));
@@ -16268,7 +18049,7 @@ function drawCemetery(R, g, { k = 0, t = g?.time ?? 0, filled, stones, lowered }
   farShift(R, origin, () => {
     horizon(R, { haze: [244, 222, 184], shade: [150, 150, 148], cloud: [255, 244, 224], span: 4200, seed: 9, t, lite: g?.settings?.get?.('quality') === 'low' });
     // the town, damaged and standing, far to the left, faintly smoking, caught by the sun
-    T.skyline(R, { depth: 0.22, y: -10, color: '#b9a089', seed: 63, x0: -3000, x1: 5000, minarets: [-600, 700], haze: ['#f2dcb4', 0.45] });
+    T.skyline(R, { depth: 0.22, y: -10, color: '#b9a089', seed: 63, x0: -3000, x1: 5000, minarets: [-600, 700], haze: ['#f2dcb4', 0.45], behind: null });
   });
   farShift(R, origin, () => {
     for (const [px, h, w, a] of [[-1020, 360, 70, 0.55], [-640, 270, 60, 0.45], [-180, 200, 50, 0.38]]) T.plume(R, px, 30, t, { depth: 0.22, age: 1, color: [224, 204, 176], height: h, width: w, alpha: a });
@@ -16300,19 +18081,20 @@ function drawCemetery(R, g, { k = 0, t = g?.time ?? 0, filled, stones, lowered }
       c.translate(tx, -h * 0.55);
       c.rotate(swayAng(t, i * 2.3 + 0.5, 0.02, 4.8 + (i % 3) * 0.5));
       c.translate(-tx, h * 0.55);
-      for (let b = 0; b < 9; b++) {
-        const a = (b / 9) * 6.283 + r();
-        const rr = 36 + r() * 24;
-        c.fillStyle = mixHex(['#5f7a3c', '#6e8844', '#52703a'][b % 3], '#a2b866', r() * 0.35);
-        c.beginPath();
-        c.arc(tx + Math.cos(a) * 52, -h * 0.82 + Math.sin(a) * 34, rr, 0, Math.PI * 2);
-        c.fill();
-      }
-      if (r() < 0.4) {
-        c.fillStyle = '#b8402e';
-        for (let q = 0; q < 4; q++) {
+      const v = Math.floor(r() * 4);
+      drawCrown(c, tx, -h * 0.82, 98, 72, { seed: 60 + v, leaf: 8, clumps: 13, dark: '#2c4524', mid: ['#5f7a3c', '#6e8844', '#52703a', '#647c40'][v], lit: '#b6c473' }, 0.86 + r() * 0.3);
+      if (v === 1) {
+        // pomegranates, among the leaves
+        for (let q = 0; q < 5; q++) {
+          const qx = tx + (r() - 0.5) * 120;
+          const qy = -h * 0.82 + (r() - 0.35) * 70;
+          c.fillStyle = '#8f3226';
           c.beginPath();
-          c.arc(tx + (r() - 0.5) * 90, -h * 0.82 + (r() - 0.3) * 50, 4, 0, 6.283);
+          c.arc(qx, qy, 4.4, 0, 6.283);
+          c.fill();
+          c.fillStyle = 'rgba(255,190,150,0.5)';
+          c.beginPath();
+          c.arc(qx - 1.4, qy - 1.6, 1.4, 0, 6.283);
           c.fill();
         }
       }
@@ -17045,6 +18827,7 @@ const __src_story_act1_set = (() => {
 const { lerp, clamp, rng, noise1, mixc, smooth } = __src_engine_util;
 const T = __src_sets_town;
 const { horizon, rgbOf } = __src_sets_horizon;
+const { alleyImage, blend, lot, blockWall, tinted, spall } = __src_sets_architecture;
 const { depthCast, deepScenery, figureBox } = __src_engine_dof;
 const { DEPTH, extrudePoly, extrudeRect } = __src_sets_depth;
 const { Person, POSES } = __src_rigs_person;
@@ -17082,7 +18865,7 @@ const X = {
   newsStart: 9250,
   kerb: 9520,
   olive: 9730,
-  abu: 9690,
+  abu: 9640,
   south: 10020,
   end: 10250,
 };
@@ -17166,62 +18949,29 @@ function skyStops(k) {
 // ------------------------------------------------------------ side street --
 
 // A street running away from us, into the gap between two blocks.
-function sideStreet(R, x0, x1, { minaret = false, t = 0, curtainWindow = false, mode = 'bokeh' } = {}) {
+function sideStreet(R, x0, x1, { seed = 1, minaret = false, t = 0, curtainWindow = false, mode = 'bokeh', warm = 0 } = {}) {
   const xc = (x0 + x1) / 2;
-  const vy = -70;
+  const vy = -92;
+  const w = Math.round(warm * 8) / 8;
   const fn = (c) => {
-    // road narrowing to the vanishing point
-    c.fillStyle = '#7a7064';
-    c.beginPath();
-    c.moveTo(x0, 4);
-    c.lineTo(xc - 22, vy);
-    c.lineTo(xc + 22, vy);
-    c.lineTo(x1, 4);
-    c.fill();
-    // receding façades either side
-    const side = (edge, dir, col) => {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(edge, 4);
-      c.lineTo(edge, -520);
-      c.lineTo(xc + dir * 30, vy - 150);
-      c.lineTo(xc + dir * 30, vy);
-      c.closePath();
-      c.fill();
-      c.fillStyle = 'rgba(30,24,20,0.55)';
-      for (let i = 0; i < 5; i++) {
-        const k = i / 5;
-        const wx = lerp(edge, xc + dir * 30, k + 0.08);
-        const top = lerp(-470, vy - 140, k + 0.08);
-        const bot = lerp(-60, vy - 10, k + 0.08);
-        for (let f = 0; f < 3; f++) {
-          const wy = lerp(top, bot, f / 3 + 0.08);
-          c.fillRect(wx - 6 * (1 - k), wy, 12 * (1 - k) + 2, 26 * (1 - k) + 3);
-        }
-      }
-    };
-    side(x0, -1, '#9d917d');
-    side(x1, 1, '#8c806e');
-    if (minaret) T.minaret(c, xc + 8, vy + 10, 0.55, '#8a7e6c');
+    if (minaret) T.minaret(c, xc + 6, vy + 4, 0.5, '#b3a48a');
+    alleyImage(c, x0, x1, { seed, vy, lit: blend('#d3bf9c', '#e0b27e', w), shade: blend('#8f8576', '#857468', w), ground: blend('#a8987e', '#a88c6c', w), haze: blend('#e2d6bf', '#f0cfa0', w), end: curtainWindow ? 'house' : 'open', wash: !minaret });
     if (curtainWindow) {
-      // a window across the far street, a curtain lifting in it
-      c.fillStyle = '#b4a893';
-      c.fillRect(xc - 70, vy - 170, 140, 170);
-      c.fillStyle = '#231d19';
-      c.fillRect(xc - 25, vy - 130, 50, 44);
-      c.fillStyle = '#c9c0b0';
+      // a window at the far end, a curtain lifting in it
       const lift = 0.5 + 0.5 * Math.sin(t * 2.1);
+      c.fillStyle = '#4a3f36';
+      c.fillRect(xc - 7, vy - 26, 14, 13);
+      c.fillStyle = '#efe6d4';
       c.beginPath();
-      c.moveTo(xc - 25, vy - 130);
-      c.lineTo(xc + 5, vy - 130);
-      c.quadraticCurveTo(xc + 5 + lift * 10, vy - 105, xc - 5 + lift * 18, vy - 86);
-      c.lineTo(xc - 25, vy - 86);
+      c.moveTo(xc - 7, vy - 26);
+      c.lineTo(xc + 2, vy - 26);
+      c.quadraticCurveTo(xc + 2 + lift * 4, vy - 18, xc - 1 + lift * 6, vy - 13);
+      c.lineTo(xc - 7, vy - 13);
       c.fill();
     }
   };
-  deepScenery(R, fn, [x0, -520, x1, 4], xc, vy, x1 - x0, mode);
+  deepScenery(R, fn, [x0, -720, x1, 8], xc, vy, x1 - x0, mode);
 }
-
 
 // ------------------------------------------------------- shop and olive --
 
@@ -17360,7 +19110,7 @@ function streetLife(R, g, t, near) {
     A.smoke(R, px, py - 52, t, { warm, h: 170, w: 18, alpha: 0.26, seed: sd });
   }
   // pigeons: two on rooftops and walls, a flock across the sky now and then
-  const sit = [[6160, -224, 1], [X.coverWall + 20, -108, 2], [X.catWall - 28, -151, 3], [X.kerb + 140, -41, 4]];
+  const sit = [[6160, -224, 1], [X.coverWall + 20, -108, 2], [X.catWall - 28, -151, 3], [X.kerb + 262, -41, 4]];
   for (const [px, py, sd] of sit) if (near(px - 30, px + 30)) A.perch(R, px, py, t, sd);
   A.flock(R, cx, t, { y: -360, n: 5, every: 47, dur: 11, seed: 1 });
   A.flock(R, cx, t, { y: -300, n: 3, every: 61, dur: 13, seed: 5, dir: -1 });
@@ -17397,7 +19147,7 @@ function drawStreet(R, g) {
 
   {
     const sk = clamp(a.sunK || 0);
-    T.sky(R, skyStops(a.sunK), { sun: [lerp(0.78, 0.86, sk), lerp(0.16, 0.42, sk * sk * (3 - 2 * sk))], warmth: sk });
+    T.sky(R, skyStops(a.sunK), { sun: [lerp(0.2, 0.12, sk), lerp(0.1, 0.4, sk * sk * (3 - 2 * sk))], warmth: sk });
   }
   const stops = skyStops(a.sunK);
   horizon(R, {
@@ -17414,7 +19164,7 @@ function drawStreet(R, g) {
   // the barrel bomb's dust, a district away: behind the nearer rooftops
   if (a.plumeAt) T.plume(R, a.plumeX, 60, t, { depth: 0.3, age: (g.time - a.plumeAt) / 9, height: 520, width: 150, alpha: 0.8, color: [140, 120, 98] });
   if (a.fil) T.plume(R, a.fil.x, 60, t, { depth: 0.3, age: (g.time - a.fil.t) / 9, height: 420, width: 110, alpha: 0.7 });
-  T.skyline(R, { depth: 0.32, y: 40, color: '#8f8474', seed: 9, haze: ['#cfc4b2', 0.18], minarets: [1500] });
+  T.skyline(R, { depth: 0.32, y: 40, color: '#8f8474', seed: 9, haze: ['#cfc4b2', 0.18], minarets: [1500], behind: { wall: '#9f8767', haze: '#bdbdb8', far: 0.34 } });
 
   // the jet: low, fast, gone before you find it. A thin vapour trail and a
   // shimmer of hot exhaust behind it.
@@ -17464,15 +19214,10 @@ function drawStreet(R, g) {
       c.fill();
     }
   }, 0, 0, 0, 1);
-  if (near(1450, 1800)) {
-    R.paint((c) => {
-      c.fillStyle = '#9a8e7a';
-      c.fillRect(1450, -60, 350, 64); // rubble in the gap, far off
-    });
-  }
-  if (near(2890, 3320)) sideStreet(R, 2890, 3320, { minaret: true, t, mode: dof });
-  if (near(4930, 5330)) sideStreet(R, 4930, 5330, { curtainWindow: true, t, mode: dof });
-  if (near(9880, 10160)) sideStreet(R, 9880, 10160, { t, mode: dof });
+  if (near(1450, 1800)) lot(R, 1450, 1800, { seed: 4 });
+  if (near(2890, 3320)) sideStreet(R, 2890, 3320, { seed: 3, minaret: true, t, mode: dof, warm: a.sunK });
+  if (near(4930, 5330)) sideStreet(R, 4930, 5330, { seed: 5, curtainWindow: true, t, mode: dof, warm: a.sunK });
+  if (near(9880, 10160)) sideStreet(R, 9880, 10160, { seed: 8, t, mode: dof, warm: a.sunK });
 
   T.street(R, -500, 10800);
   T.cables(R, cx);
@@ -17655,6 +19400,10 @@ function drawStreet(R, g) {
       c.lineTo(X.catWall + 55, -120);
       c.lineTo(X.catWall + 60, 2);
       c.fill();
+      c.save();
+      c.clip();
+      blockWall(c, X.catWall - 62, 124, 158, '#a99c86');
+      c.restore();
     });
   }
   if (near(X.battery - 100, X.battery + 200)) {
@@ -17687,8 +19436,8 @@ function drawStreet(R, g) {
     // a fallen concrete beam propped on two blocks by the kerb: where people
     // sit to wait for news (and where Sami sits, if he says nothing)
     R.cast((c) => {
-      const x0 = X.kerb + 100;
-      const x1 = X.kerb + 222;
+      const x0 = X.kerb + 170;
+      const x1 = X.kerb + 296;
       extrudeRect(c, x0 + 6, -24, 22, 24, 12, { color: '#8e8676' });
       extrudeRect(c, x1 - 30, -24, 22, 24, 12, { color: '#8e8676' });
       c.fillStyle = '#8e8676';
@@ -17719,11 +19468,11 @@ function drawStreet(R, g) {
     });
     // the walkie-talkie man's upturned crate
     R.cast((c) => {
-      extrudeRect(c, X.olive - 30, -30, 40, 30, 14, { color: '#6a5238' });
+      extrudeRect(c, X.olive + 42, -30, 40, 30, 14, { color: '#6a5238' });
       c.fillStyle = '#6a5238';
-      c.fillRect(X.olive - 30, -30, 40, 30);
+      c.fillRect(X.olive + 42, -30, 40, 30);
       c.fillStyle = 'rgba(0,0,0,0.25)';
-      for (let i = 0; i < 3; i++) c.fillRect(X.olive - 30, -26 + i * 9, 40, 2);
+      for (let i = 0; i < 3; i++) c.fillRect(X.olive + 42, -26 + i * 9, 40, 2);
     });
     deadOlive(R, X.olive, t);
   }
@@ -17793,24 +19542,44 @@ function drawStreet(R, g) {
   if (near(X.spotter - 300, X.spotter + 300)) {
     R.cast((c) => {
       const W = SPOT_WIN;
-      // the wall is 26 thick: its top and right-hand end, and the window's
-      // left jamb and sill seen through the opening
-      extrudeRect(c, W.x0 - 110, W.top - 70, W.x1 - W.x0 + 220, W.floor - W.top + 82, 26, { color: '#b5a892' });
-      c.fillStyle = '#b5a892';
+      // his post is a closed-in balcony: a bay standing out from the wall on
+      // its slab, blocked up to the sill, its render the building's own
+      const m = 38;
+      const col = tinted(T.CONCRETE[0], 13);
+      const [bx, bw, by, bh] = [W.x0 - m, W.x1 - W.x0 + m * 2, W.top - 90, W.floor - W.top + 96];
+      extrudeRect(c, bx, by, bw, bh, 20, { color: col });
+      c.fillStyle = col;
       c.beginPath();
-      c.rect(W.x0 - 110, W.top - 70, W.x1 - W.x0 + 220, W.floor - W.top + 82);
+      c.rect(bx, by, bw, bh);
       c.rect(W.x1, W.top, W.x0 - W.x1, W.sill - W.top); // the opening (reverse winding)
       c.fill('evenodd');
-      // plaster stains and a crack
-      c.fillStyle = 'rgba(80,66,50,0.14)';
-      c.fillRect(W.x0 - 90, W.sill + 6, 60, 40);
-      c.strokeStyle = 'rgba(60,50,40,0.35)';
-      c.lineWidth = 1;
+      c.save();
       c.beginPath();
-      c.moveTo(W.x1 + 30, W.top - 60);
-      c.lineTo(W.x1 + 44, W.top - 20);
-      c.lineTo(W.x1 + 38, W.top + 30);
-      c.stroke();
+      c.rect(bx, W.sill + 7, bw, by + bh - W.sill - 7);
+      c.clip();
+      c.translate(0, by + bh);
+      blockWall(c, bx, bw, 40, col);
+      c.restore();
+      const sh = c.createLinearGradient(bx, 0, bx + bw, 0);
+      sh.addColorStop(0, 'rgba(255,246,226,0.12)');
+      sh.addColorStop(1, 'rgba(26,18,12,0.2)');
+      c.fillStyle = sh;
+      c.beginPath();
+      c.rect(bx, by, bw, bh);
+      c.rect(W.x1, W.top, W.x0 - W.x1, W.sill - W.top);
+      c.fill('evenodd');
+      spall(c, W.x1 + 18, W.sill + 14, 7, 16, rng(3));
+      // the brackets under the slab
+      c.fillStyle = '#6f6656';
+      for (const x of [bx + 14, bx + bw - 26]) {
+        c.beginPath();
+        c.moveTo(x, W.floor + 12);
+        c.lineTo(x + 12, W.floor + 12);
+        c.lineTo(x + 12, W.floor + 20);
+        c.lineTo(x + 4, W.floor + 42);
+        c.lineTo(x, W.floor + 42);
+        c.fill();
+      }
       c.save();
       c.beginPath();
       c.rect(W.x0, W.top, W.x1 - W.x0, W.sill - W.top);
@@ -17827,7 +19596,9 @@ function drawStreet(R, g) {
       c.fillStyle = '#cfc3ab';
       c.fillRect(W.x0 - 8, W.sill, W.x1 - W.x0 + 16, 7);
       c.fillStyle = '#8f846f';
-      c.fillRect(W.x0 - 110, W.floor + 6, W.x1 - W.x0 + 220, 8);
+      c.fillRect(bx - 5, W.floor + 5, bw + 10, 9);
+      c.fillStyle = 'rgba(255,246,226,0.3)';
+      c.fillRect(bx - 5, W.floor + 5, bw + 10, 1.5);
       // the frame, what's left of it
       c.strokeStyle = '#5a4a38';
       c.lineWidth = 3;
@@ -19537,9 +21308,19 @@ function* lendHand(g, w) {
   if (TAKE_OVER.has(kind)) {
     // he steps back a pace and hands over the tool; Sami works it a while
     const home = w.x;
-    yield* g.walkPlayer(home - w.f * 90);
+    const work = w.override;
+    const go = function* (x) {
+      const f = w.f;
+      w.override = null;
+      w.faceLock = f; // backing off, still looking at the job
+      yield* g.walkNpc(w, x, { speedScale: 0.45 });
+      w.faceLock = 0;
+      w.f = f;
+      w.override = work;
+    };
+    if (Math.sign(p.x - home) === -w.f) yield* g.walkPlayer(home - w.f * 150);
     w.paused = true;
-    w.place(home - w.f * 70);
+    yield* go(home - w.f * 78);
     yield* g.walkPlayer(home);
     p.f = w.f;
     const t0 = p.time;
@@ -19552,7 +21333,7 @@ function* lendHand(g, w) {
     p.override = null;
     p.rig.prop = prop;
     yield* g.walkPlayer(home + w.f * 120);
-    w.place(home);
+    yield* go(home);
     w.paused = false;
   } else {
     // beside him, a hand on the work
@@ -19682,6 +21463,7 @@ function restoreWorkers(g) {
   for (const w of g.workers || []) {
     if (w.level !== g.level) continue;
     w.visible = true;
+    if (!w.span && !w.scripted) w.place(w.work.x0);
     if (!g.npcs.includes(w)) g.npcs.push(w);
   }
 }
@@ -19817,7 +21599,9 @@ const ACT1 = {
     kh.brain = (dt) => {
       const p = g.player;
       if (g.a.khaledMode === 'follow') {
-        const target = Math.max(kh.x, p.x + 88);
+        let target = Math.max(kh.x, p.x + 88);
+        // (not where a neighbour is standing at his work)
+        for (const w of g.workers || []) if (w.level === g.level && Math.abs(w.x - target) < 54) target = Math.max(target, w.x + 60);
         if (g.a.holdAhmad && kh.x >= g.a.holdAhmad) kh.update(dt, { stance: kh.stance });
         else if (target - kh.x > 8) kh.goTo(Math.min(target, g.a.holdAhmad ?? Infinity), dt, { speedScale: 0.55 });
         else kh.update(dt, {});
@@ -20056,7 +21840,8 @@ const ACT1 = {
     if (i === 0) {
       g.state.compassion += 1;
       g.state.helped_old_man = true;
-      yield* g.walkPlayer(X.oldMan + 10);
+      yield* g.walkPlayer(X.oldMan - 62);
+      p.f = 1;
       old.f = -1;
       old.override = { ...POSES.stand, torso: 0.1 };
       yield* g.say(OLD, ['الله يخلّيك يا ابني...', 'God bless you, son...']);
@@ -20084,7 +21869,7 @@ const ACT1 = {
         (function* () {
           while (a.carryWalk) {
             // a step behind him, never ahead, and never faster than he can
-            old.goal = Math.min(X.door + 70, Math.max(old.x, p.x - 46));
+            old.goal = Math.min(X.door + 70, Math.max(old.x, p.x - 66));
             old.goalOpts = { speedScale: 0.6 };
             yield 0.15;
           }
@@ -20296,20 +22081,31 @@ const ACT1 = {
     g.kids = kids;
     g.runnerKids = runners;
     // the others play: dash between piles, calling out finds
+    // each has a pile to himself, sorts through it a while, and is off to
+    // another nobody's at
+    const piles = [-240, 30, 110, 190, 270, 350].map((dx) => X.scrap + dx);
+    const nextPile = (k) => {
+      const taken = [g.player, g.layla, g.boy, ...runners].filter((w) => w !== k).map((w) => w.goal ?? w.x);
+      const open = piles.filter((x) => Math.abs(x - k.x) > 60 && taken.every((t) => Math.abs(t - x) > 52));
+      return open.length ? open[Math.floor(Math.random() * open.length)] : k.x;
+    };
     runners.forEach((k, i) => {
       k.play = true;
+      k.sortT = 0.4 + i * 0.9;
       k.brain = (dt) => {
         if (k.hide) {
           if (k.goTo(X.stairs, dt, { run: true })) enterDoor(g, k);
           return;
         }
         if (k.play) {
-          if (k.goal === null || k.goal === undefined) {
-            k.override = null;
-            k.goal = X.scrap - 120 + ((Math.sin(g.time * 0.7 + i * 2) + 1) / 2) * 360;
-          }
+          if (k.sortT > 0.35 && Math.abs(k.x - g.player.x) < 44) k.sortT = 0.35; // room for Sami
+          if (k.sortT < 0.35) k.override = null; // up on his feet first
+          if ((k.sortT -= dt) > 0) return k.update(dt, {});
+          if (k.goal === null || k.goal === undefined) k.goal = nextPile(k);
           if (k.goTo(k.goal, dt, { run: true, speedScale: 0.7 })) {
             k.goal = null;
+            k.override = POSES.sort;
+            k.sortT = 1.6 + Math.random() * 2.6;
           }
         } else k.update(dt, {});
       };
@@ -20384,7 +22180,7 @@ const ACT1 = {
     const p = g.player;
     const l = g.layla;
     // they turn to each other; she looks up from her sorting
-    p.f = l.x < p.x ? -1 : 1;
+    yield* g.standBy(l, { gap: 72 });
     const was = { f: l.f, override: l.override };
     l.f = p.x < l.x ? -1 : 1;
     l.override = { ...(was.override || POSES.sort), torso: 0.55, head: -0.45 };
@@ -20878,11 +22674,11 @@ const ACT1 = {
   buildNews(g) {
     const L = g.level;
     const people = [
-      g.npc('woman', X.kerb + 140, { f: -1 }),
-      g.npc('man2', X.olive + 60, { f: -1 }),
-      g.npc('woman2', X.olive + 130, { f: -1 }),
-      g.npc('man', X.olive - 10, { f: 1 }),
-      g.npc('man3', X.olive + 190, { f: -1 }),
+      g.npc('woman', X.kerb + 215, { f: -1 }),
+      g.npc('man2', X.olive + 114, { f: -1 }),
+      g.npc('woman2', X.olive + 160, { f: -1 }),
+      g.npc('man', X.olive + 62, { f: 1 }),
+      g.npc('man3', X.olive + 206, { f: -1 }),
     ];
     // a woman sits on the kerb, her face in her hands
     people[0].override = { ...POSES.kerb, head: 0.8, armN: 1.3, foreN: 2.7, armF: 1.2, foreF: 2.6 };
@@ -21029,7 +22825,7 @@ const ACT1 = {
       s.grief_response = 'witness';
       s.path = 'witness';
       p.override = null;
-      g.runner.run(g.walkPlayer(X.olive - 90));
+      g.runner.run(g.walkPlayer(X.olive - 58));
       g.walkieMan.f = -1;
       yield* g.say(SAMI, ['مين عمل هيك. من وين إجت الطلقة.', 'Who did this. Where did the shot come from.']);
       yield GAP;
@@ -21049,9 +22845,9 @@ const ACT1 = {
       // He sits on the kerb, in the exact spot where the woman was sitting.
       const woman = g.newsPeople[0];
       woman.override = null;
-      g.runner.run(g.walkNpc(woman, X.kerb + 300, { speedScale: 0.5 }));
+      g.runner.run(g.walkNpc(woman, X.olive + 250, { speedScale: 0.5 }));
       p.override = null;
-      yield* g.walkPlayer(X.kerb + 130);
+      yield* g.walkPlayer(X.kerb + 215);
       p.f = 1;
       const t0 = g.time;
       yield () => {
@@ -21059,8 +22855,8 @@ const ACT1 = {
         return g.time - t0 > 2;
       };
       g.abu.override = null;
-      yield* g.walkNpc(g.abu, X.kerb + 190, { speedScale: 0.4 });
-      g.abu.f = -1;
+      yield* g.walkNpc(g.abu, X.kerb + 146, { speedScale: 0.4 });
+      g.abu.f = 1;
       g.abu.override = { ...POSES.kerb, head: 0.2 };
       // Time passes: the light moves, a shadow extends over them.
       g.a.compress = g.time;
@@ -23743,6 +25539,8 @@ const ACT3R = {
     // the torch: first, just enough light to see the ground
     g.lock(false);
     g.active = 'torch';
+    // (he won't step out into the open until the torch is put away)
+    g.gate = (m) => (m > 0 && p.x > X1.open - 30 ? 0 : m);
     yield* say(g, 'torch_tip');
     g.text.objective(OBJ.crank);
     g.prompt('use', 'اضغط مطوّلاً لتدوير المصباح، ثم اضغط مرة لإضاءته', 'Hold to crank the torch, then tap to switch it on');
@@ -23931,9 +25729,11 @@ const ACT3R = {
     // he walks back into the dark, the cloth folded under his arm
     yield 1;
     p.override = null;
-    g.s1.place(X1.bags[0] + 60);
     g.camOverride = null;
     const t0 = g.time;
+    // the soldier sees him past the sandbags, and stops there
+    g.s1.override = RIFLE;
+    g.runner.run(g.walkNpc(g.s1, X1.bags[0] + 60, { speedScale: 0.7 }));
     yield* g.walkPlayer(X1.stop - 200);
     yield () => g.time - t0 > 3;
     yield* this.finish(g);
@@ -28745,6 +30545,7 @@ const __src_sets_visions = (() => {
 // Visions are warm, a touch over-saturated, with the bloom up and a faint
 // soft vignette; g.a.dreamK (0..1) pushes that further.
 
+const { canopy, vineLeaf, leafVeins, drawCrown } = __src_sets_foliage;
 const { lerp, clamp, rng, smooth, mixc, hex, noise1 } = __src_engine_util;
 const { extrudePoly, extrudeRect } = __src_sets_depth;
 const { textureWall } = __src_engine_materials;
@@ -29791,8 +31592,8 @@ function vineRow(cfg, dead) {
       c.lineTo(P, wy);
       c.stroke();
     }
-    const greens = dead ? ['#8a6a2a', '#6e5222', '#a07c34', '#5a4220', '#7a5a28'] : ['#4a7a28', '#5f9230', '#74a83c', '#3a6a26', '#88b448'];
-    const lite = dead ? '#c19a4a' : '#b4d460';
+    const greens = dead ? ['#8a6a2a', '#6e5222', '#a07c34', '#5a4220', '#7a5a28'] : ['#4a6f2c', '#5b8234', '#6d933f', '#3b5f29', '#7f9f49'];
+    const lite = dead ? '#c19a4a' : '#b3c56a';
     const grapeC = dead ? ['#34201a', '#2a1812', '#44281c'] : ['#4a1f56', '#5e2a6c', '#391a46', '#6a3478'];
     // the plants, one between each pair of posts
     for (let i = 0; i < 10; i++) {
@@ -29826,10 +31627,8 @@ function vineRow(cfg, dead) {
           c.translate(lx, ly);
           c.rotate(ang);
           if (pass === 0) {
-            c.fillStyle = shadeHex(greens[gi], 0.62);
-            c.beginPath();
-            c.ellipse(0, 0, sz * 1.05, sz * 0.8, 0, 0, TAU);
-            c.fill();
+            c.fillStyle = shadeHex(greens[gi], 0.55);
+            vineLeaf(c, sz * 2);
           } else if (dead) {
             // curled: a narrow crescent, the edge rolled in
             c.fillStyle = greens[gi];
@@ -29842,30 +31641,24 @@ function vineRow(cfg, dead) {
             c.arc(0, sz * 0.2, sz * 0.7, Math.PI * 1.15, Math.PI * 1.85);
             c.stroke();
           } else {
-            c.fillStyle = greens[gi];
-            c.beginPath();
-            c.ellipse(0, 0, sz * 0.95, sz * 0.74, 0, 0, TAU);
-            c.fill();
-            if (rc() < 0.4) {
+            // lit high up and on the sunny side, dark down among the bunches
+            const up = -ly / h;
+            c.fillStyle = 'rgba(20,34,12,0.3)';
+            c.save();
+            c.rotate(-ang);
+            c.translate(2, 3);
+            c.rotate(ang);
+            vineLeaf(c, sz * 1.9);
+            c.restore();
+            c.fillStyle = shadeHex(greens[gi], 0.62 + up * 0.45);
+            vineLeaf(c, sz * 1.9);
+            if (rc() < up * 0.55) {
               c.fillStyle = lite;
-              c.globalAlpha = 0.5;
-              c.beginPath();
-              c.ellipse(-sz * 0.2, -sz * 0.2, sz * 0.55, sz * 0.3, 0, 0, TAU);
-              c.fill();
+              c.globalAlpha = 0.4;
+              vineLeaf(c, sz * 1.5);
               c.globalAlpha = 1;
             }
-            if (near || h > 150) {
-              c.strokeStyle = 'rgba(30,60,16,0.35)';
-              c.lineWidth = 0.9;
-              c.beginPath();
-              c.moveTo(-sz * 0.9, 0);
-              c.lineTo(sz * 0.9, 0);
-              c.moveTo(0, 0);
-              c.lineTo(sz * 0.4, -sz * 0.5);
-              c.moveTo(0, 0);
-              c.lineTo(sz * 0.4, sz * 0.5);
-              c.stroke();
-            }
+            if (near || h > 150) leafVeins(c, sz * 1.9, 'rgba(26,44,14,0.4)');
           }
           c.restore();
         }
@@ -30515,18 +32308,17 @@ function drawOrchard(R, g, { wither = 0, t = g.time } = {}) {
       for (let x = Math.floor((cxf - 1100) / sp) * sp; x < cxf + 1100; x += sp) {
         const q = rng(Math.floor(x / sp) + 9500);
         const bx = x + q() * 500;
-        const cols = shr > 0.5 ? ['#8a6a2a', '#6e5222', '#5a4220'] : ['#2f5a1e', '#3c6e24', '#4a8228'];
+        const cols = shr > 0.5 ? ['#8a6a2a', '#6e5222', '#5a4220'] : ['#26401c', '#304f22', '#3b5e28'];
         // a cluster of big leaves hanging from above the frame
         for (let i = 0; i < 9; i++) {
           const lx = bx + (q() - 0.5) * 120;
-          const ly = -250 - q() * 90;
+          const ly = -455 - q() * 40;
           c.save();
           c.translate(lx, ly);
-          c.rotate((q() - 0.5) * 1.4 + Math.sin(t * 0.8 + i) * 0.03);
+          c.rotate((q() - 0.5) * 1.9 + Math.sin(t * 0.8 + i) * 0.03);
           c.fillStyle = cols[i % 3];
-          c.beginPath();
-          c.ellipse(0, 40, 24, shr > 0.5 ? 20 : 44, 0, 0, TAU);
-          c.fill();
+          vineLeaf(c, shr > 0.5 ? 52 : 84);
+          leafVeins(c, shr > 0.5 ? 52 : 84, 'rgba(12,24,8,0.35)');
           c.restore();
         }
       }
@@ -31470,30 +33262,10 @@ function treeCanvas(seed) {
     c.fillRect(-11, -48, 22, 48);
     c.fillStyle = 'rgba(0,0,0,0.1)';
     c.fillRect(2, -48, 9, 48);
-    // the canopy: layered clumps, the lit tops warm
-    const greens = ['#3a6a26', '#4a7e30', '#5e9438', '#2e5a22'];
+    // the canopy, clump by clump
+    canopy(c, 0, -270, 142, 100, { seed: seed + 20, leaf: 8, clumps: 15, dark: '#1f3d1e', mid: '#47742f', lit: '#a3bd5c' });
     const clumps = [];
-    for (let i = 0; i < 38; i++) {
-      const a = rg() * TAU;
-      const rr = Math.sqrt(rg());
-      clumps.push([Math.cos(a) * 128 * rr, -270 + Math.sin(a) * 84 * rr, 26 + rg() * 24]);
-    }
-    for (const [x, y, r] of clumps) {
-      c.fillStyle = shadeHex(greens[Math.floor(rg() * 4)], 0.62);
-      c.beginPath();
-      c.arc(x + 4, y + 7, r, 0, TAU);
-      c.fill();
-    }
-    for (const [x, y, r] of clumps) {
-      c.fillStyle = greens[Math.floor(rg() * 4)];
-      c.beginPath();
-      c.arc(x, y, r * 0.88, 0, TAU);
-      c.fill();
-      c.fillStyle = 'rgba(210,235,120,0.28)';
-      c.beginPath();
-      c.arc(x - r * 0.25, y - r * 0.3, r * 0.5, 0, TAU);
-      c.fill();
-    }
+    for (let i = 0; i < 24; i++) clumps.push([(rg() - 0.5) * 200, -270 + (rg() - 0.3) * 120, 20]);
     // a few oranges: this is Damascus
     for (let i = 0; i < 8; i++) {
       const [x, y] = clumps[Math.floor(rg() * clumps.length)];
@@ -37594,7 +39366,7 @@ const ACT3V = {
     p.f = 1;
     yield* this.dreamIn(g, 2.6);
     const [c] = MEM.classroom;
-    yield* this.enter(g, 'classroom', c - 330, { cam: { x: c, y: -170, view: 900 } });
+    yield* this.enter(g, 'classroom', c - 392, { cam: { x: c, y: -170, view: 900 } });
     a.empty = 0;
     a.dreamK = 1;
     g.sound.setMuffle(0, 0.5);
@@ -37900,7 +39672,7 @@ const ACT3V = {
     // people pouring out of the mosque, and not going home
     const outfits = ['man', 'man2', 'man3', 'fadi', 'spotter', 'medic', 'man', 'man2', 'man3', 'boy', 'man', 'man2', 'man3', 'man', 'fadi', 'man2', 'medic', 'man3', 'man', 'spotter', 'man2', 'man'];
     const crowd = outfits.map((o, i) => {
-      const w = actor(g, o, c - hw + 330 + i * 46 + (i % 3) * 13, { f: 1, scale: o === 'boy' ? 0.85 : 0.96 + (i % 4) * 0.02 });
+      const w = actor(g, o, c - hw + 345 + i * 50 + (i % 3) * 6, { f: 1, scale: o === 'boy' ? 0.85 : 0.96 + (i % 4) * 0.02 });
       // some walk with a fist up, as the chant goes
       if (i % 3 === 1) w.arms = { armN: 2.7, foreN: 3.0 };
       return w;
@@ -38744,6 +40516,7 @@ const __src_sets_dawn = (() => {
 
 const { lerp, rng, smooth, clamp, mixc } = __src_engine_util;
 const T = __src_sets_town;
+const { drawCrown } = __src_sets_foliage;
 const { horizon } = __src_sets_horizon;
 const { deepScenery } = __src_engine_dof;
 const { extrudePoly, extrudeRect, holeReveal } = __src_sets_depth;
@@ -40198,6 +41971,11 @@ function farPlain(R, k, o = {}) {
 }
 
 // Grape arbours: rows of posts and wire under a roof of vine leaves.
+// any css colour as #rrggbb
+function hex6(v) {
+  if (v[0] === '#') return v;
+  return `#${v.match(/[\d.]+/g).slice(0, 3).map((n) => Math.round(+n).toString(16).padStart(2, '0')).join('')}`;
+}
 function arbours(R, k, t, o) {
   const d = o.d || 0.78;
   const seed = o.seed || 3;
@@ -40231,13 +42009,14 @@ function arbours(R, k, t, o) {
       for (let u = 1; u >= 0; u -= 0.05) c.lineTo(x0 - 6 + u * (w + 12), base - hh + 24 + Math.sin(u * 23 + i) * 7);
       c.closePath();
       c.fill();
-      // leaf clumps catching the light
-      for (let n = 0; n < 16; n++) {
-        const u = r();
-        c.fillStyle = toward(r() < 0.5 ? '#5f7a38' : '#74883f', h, 0.15);
-        c.beginPath();
-        c.ellipse(x0 + u * w + Math.sin(t * 1.5 + n * 1.3 + i) * 1.6 * gu, top(u) + 7 + r() * 12, 10 + r() * 9, 6 + r() * 4, 0, 0, Math.PI * 2);
-        c.fill();
+      // the leaves themselves, in clumps along it, bright on top
+      const hq = hazeOf(quant(k));
+      const kind = (n) => ({ seed: 80 + (n % 4), leaf: 5, clumps: 9, dark: hex6(toward('#2f4422', hq, 0.2)), mid: hex6(toward('#58743a', hq, 0.15)), lit: hex6(toward('#a9b85e', hq, 0.1)) });
+      const m = Math.round(w / 46);
+      for (let n = 0; n <= m; n++) {
+        const u = n / m;
+        r();
+        drawCrown(c, x0 + u * w + Math.sin(t * 1.5 + n * 1.3 + i) * 1.6 * gu, top(u) + 13, 42, 19, kind(n + i));
       }
       // bunches hanging underneath, small and green
       for (let n = 0; n < 12; n++) {
@@ -40308,11 +42087,15 @@ function openLight(R, g, k, vx, vy) {
   const span = Math.max(1600, R.cam.view * 0.75);
   R.glow((c) => {
     // a low golden haze lying along the ground, thickest toward the sun
-    const g1 = c.createLinearGradient(cx - span, 0, vx, 0);
-    g1.addColorStop(0, 'rgba(255,196,120,0)');
-    g1.addColorStop(1, `rgba(255,196,120,${0.28 * lit})`);
+    // (a wide, flat pool about where the sun comes up, with no edge to it)
+    c.translate(vx, vy + 20);
+    c.scale(1, 0.24);
+    const g1 = c.createRadialGradient(0, 0, 0, 0, 0, span);
+    g1.addColorStop(0, `rgba(255,196,120,${0.32 * lit})`);
+    g1.addColorStop(0.5, `rgba(255,196,120,${0.12 * lit})`);
+    g1.addColorStop(1, 'rgba(255,196,120,0)');
     c.fillStyle = g1;
-    c.fillRect(cx - span, vy - 40, vx - cx + span, 40 - vy + 40);
+    c.fillRect(-span, -span, span * 2, span * 2);
   });
   T.motes(R, cx, g.time, (k - 0.3) * 0.9);
 }
@@ -40362,7 +42145,7 @@ function drawEdgeRoad(R, g, { k = 1, t = g.time } = {}) {
     vg.addColorStop(0, 'rgba(120,110,60,0.0)');
     vg.addColorStop(1, 'rgba(30,26,12,0.3)');
     c.fillStyle = vg;
-    c.fillRect(xL, A0, 2 * vis, 160);
+    c.fillRect(xL, A0, 2 * vis, 700);
     const r = rng(41);
     for (let x = Math.floor((cx - vis) / 24) * 24; x < cx + vis; x += 24) {
       const q = rng(Math.floor(x / 24) * 7 + 1);
@@ -45347,6 +47130,7 @@ const ACT4 = {
     const path = stairPath().slice().reverse();
     g.level.bounds = [-1e6, 1e6];
     p.place(path[0][0], path[0][1]);
+    p.scripted = true; // the stairs hold him, not the ground below them
     g.camOverride = { x: path[0][0], y: path[0][1] - 140, view: 820 };
     g.snapCamera();
     g.sound.ambience({ wind: 0.1, air: 0.18 }, 0.8);
@@ -45365,12 +47149,12 @@ const ACT4 = {
     yield () => a.along >= a.pathLen - 1;
     a.path = null;
     g.gate = null;
-    p.scripted = false;
     p.scriptedSpeed = 0;
     g.prompt(null);
     g.lock();
     p.override = null;
     yield* fadeTo(g, 1, 0.8);
+    p.scripted = false;
     yield* this.street(g, false);
   },
 
@@ -45572,8 +47356,8 @@ const ACT4 = {
     moveTo(g, END.nomans, NOMANS.edge);
     a.lifted = 0;
     // who comes: Abu Yazan, and Raed with the white cloth on a rod (not after the anger: two only)
-    const abu = actor(g, 'abuyazan', NOMANS.edge - 70, { f: 1 });
-    const raed = anger ? null : actor(g, 'man2', NOMANS.edge + 60, { f: 1, o: { beard: 'stubble', hair: '#1d1712' } });
+    const abu = actor(g, 'abuyazan', NOMANS.edge - 104, { f: 1 });
+    const raed = anger ? null : actor(g, 'man2', NOMANS.edge + 118, { f: 1, o: { beard: 'stubble', hair: '#1d1712' } });
     const cloth = raed || abu;
     cloth.rig.prop = (c, hand) => whiteCloth(c, hand, g.time);
     cloth.arms = { armN: 2.55, foreN: 2.75 };
@@ -45769,7 +47553,18 @@ const ACT4 = {
     // they go, slowly; Abu Yazan takes her through the gate
     film3.shot({ x: GRAVE_X - 170, y: -235, view: 1450 }, { secs: 8 });
     umAhmad.override = null;
-    for (const w of [umAhmad, abu, ...others]) g.runner.run(g.walkNpc(w, GATE_X - 120, { speedScale: 0.4 + Math.random() * 0.1 }));
+    // in single file: the nearest the gate first, each a little behind the last
+    [umAhmad, abu, ...others]
+      .sort((u, v) => u.x - v.x)
+      .forEach((w, i) =>
+        g.runner.run(
+          (function* () {
+            yield 0.35 * i;
+            yield* g.walkNpc(w, END.cemetery[0] - END.cemetery[1] + 20, { speedScale: 0.42 });
+            w.visible = false;
+          })(),
+        ),
+      );
     yield 6;
     a.alone = true;
     film3.end();
@@ -46118,7 +47913,7 @@ const ACT4 = {
         a.boys = [actor(g, 'boy', X5.boys, { f: 1, scale: 0.7, o: { satchel: '#c9b78e' } }), actor(g, 'kid2', X5.boys - 40, { f: 1, scale: 0.68 })];
         for (const b of a.boys) {
           b.arms = { armN: 0.9, foreN: 2.0 }; // exercise books held to the chest
-          g.runner.run(g.walkNpc(b, X5.classroom + 40, { speedScale: 0.62 }));
+          g.runner.run(g.walkNpc(b, X5.classroom + 40 - (b === a.boys[1] ? 62 : 0), { speedScale: 0.62 }));
         }
       }
       if (a.boys && !a.saidBoys && Math.abs(p.x - a.boys[0].x) < 140) {
@@ -46139,11 +47934,13 @@ const ACT4 = {
     // helpers keep their places beside him on the crossing
     if (a.helpers) {
       for (const [w, dx] of a.helpers) {
-        const want = p.x + dx * (p.f || 1);
-        if (Math.abs(w.x - want) > 14) {
+        // (the way they're crossing, not the way he happens to be looking)
+        const way = a.stretcher ? -1 : 1;
+        const want = p.x + dx * way;
+        if (Math.abs(w.x - want) > (Math.abs(p.vx) > 8 ? 14 : 30)) {
           w.goal = want;
           w.goalOpts = { speedScale: Math.min(1.2, Math.abs(p.vx) / 140 + 0.3) };
-        } else w.f = p.f;
+        } else w.f = way;
       }
     }
 
@@ -49307,7 +51104,7 @@ const ACT2W = {
       ['knead', 830, { f: 1 }],
       ['chat', 1460, { f: -1 }],
       ['generator', 2230, { f: 1 }],
-      ['laundry', 3700, { f: 1 }],
+      ['laundry', 4080, { f: 1 }],
       ['tap', 4260, { f: -1 }],
     ]);
     for (const id of ['torch', 'mirror', 'walkie']) if (!s.tools.includes(id)) s.tools.push(id);
@@ -49339,7 +51136,7 @@ const ACT2W = {
     p.f = 1;
     if (cp === 'wallW') {
       g.a.metUmSaid = g.a.ate = true;
-      p.place(XW.wall - 300);
+      p.place(XW.wall - 400);
     } else p.place(XW.start + 60);
     g.runner.run(this.open(g, cp !== 'wallW'));
   },
@@ -49523,6 +51320,9 @@ const ACT2W = {
     g.lock();
     p.vx = 0;
     const spot = SPOTS.find((q) => q[0] === id);
+    // not from inside someone else's place
+    const by = g.npcs.find((w) => w.visible && Math.abs(w.x - p.x) < 50 && Math.abs(w.y - p.y) < 40);
+    if (by) yield* g.standBy(by, { gap: 66 });
     p.f = spot[1] >= p.x ? 1 : -1;
     p.override = CAMERA_UP;
     yield 0.7;
@@ -49776,6 +51576,8 @@ const __src_sets_grief = (() => {
 
 const { clamp, lerp, smooth, rng, mixc, hex, TAU } = __src_engine_util;
 const T = __src_sets_town;
+const { canopy } = __src_sets_foliage;
+const { alleyImage } = __src_sets_architecture;
 const { deepScenery } = __src_engine_dof;
 const { horizon, rgbOf } = __src_sets_horizon;
 const { extrudePoly, extrudeRect } = __src_sets_depth;
@@ -49914,40 +51716,11 @@ function cornerSky(R, k, t) {
 function northStreet(R, k, t, mode) {
   const [x0, x1] = GAP;
   const xc = (x0 + x1) / 2;
-  const vy = -70;
+  const vy = -92;
   const fn = (c) => {
-    c.fillStyle = mh('#7a7064', '#5a5058', k * 0.5);
-    c.beginPath();
-    c.moveTo(x0, 4);
-    c.lineTo(xc - 22, vy);
-    c.lineTo(xc + 22, vy);
-    c.lineTo(x1, 4);
-    c.fill();
-    const side = (edge, dir, col) => {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(edge, 4);
-      c.lineTo(edge, -520);
-      c.lineTo(xc + dir * 30, vy - 150);
-      c.lineTo(xc + dir * 30, vy);
-      c.closePath();
-      c.fill();
-      c.fillStyle = 'rgba(30,24,20,0.55)';
-      for (let i = 0; i < 5; i++) {
-        const q = i / 5;
-        const wx = lerp(edge, xc + dir * 30, q + 0.08);
-        const top = lerp(-470, vy - 140, q + 0.08);
-        const bot = lerp(-60, vy - 10, q + 0.08);
-        for (let f = 0; f < 3; f++) {
-          const wy = lerp(top, bot, f / 3 + 0.08);
-          c.fillRect(wx - 6 * (1 - q), wy, 12 * (1 - q) + 2, 26 * (1 - q) + 3);
-        }
-      }
-    };
-    // the left-hand wall faces the sun (it is the sunny side); the right is in shade
-    side(x0, -1, mh('#b3a58c', '#a58f84', k));
-    side(x1, 1, mh('#8a7e6e', '#6e6270', k));
-    T.minaret(c, xc + 10, vy + 8, 0.5, mh('#948672', '#7a6a72', k));
+    const w = Math.round(k * 8) / 8; // (redrawn a few times as the sun goes down, not every frame)
+    T.minaret(c, xc + 8, vy + 4, 0.5, mh('#b09c7e', '#8c7678', k));
+    alleyImage(c, x0, x1, { seed: 12, vy, sunSide: -1, lit: mh('#cdb48c', '#c98f64', w), shade: mh('#8d8070', '#6a5c66', w), ground: mh('#a08c70', '#8a6a5a', w), haze: mh('#e8d3ac', '#f0b27a', w) });
     // the glow of the low sun down the middle of the road
     const gl = c.createLinearGradient(0, vy, 0, 4);
     gl.addColorStop(0, `rgba(255,200,130,${0.28 + 0.2 * k})`);
@@ -49960,7 +51733,7 @@ function northStreet(R, k, t, mode) {
     c.lineTo(x1 - 60, 4);
     c.fill();
   };
-  deepScenery(R, fn, [x0, -520, x1, 4], xc, vy, x1 - x0, mode);
+  deepScenery(R, fn, [x0, -720, x1, 8], xc, vy, x1 - x0, mode);
   void t;
 }
 
@@ -50373,9 +52146,9 @@ function drawCorner(R, g, { k = 0, t = g.time } = {}) {
   cornerSky(R, k, t);
   const col = (f) => mixc(f[0], f[1], k);
   horizon(R, { haze: rgbOf(mh('#efd5a8', '#f2a55e', k)), shade: mixc([128, 118, 106], [92, 80, 90], k), cloud: mixc([255, 244, 228], [255, 206, 170], k), span: 3600, seed: 6, t, lite: g.settings?.get?.('quality') === 'low' });
+  T.plume(R, 300, 60, t, { depth: 0.18, age: 1, height: 360, width: 60, alpha: 0.4, color: col([[110, 100, 92], [90, 76, 80]]) });
   // the far town: hazed ridge and roofs, and the old minaret
   T.skyline(R, { depth: 0.3, y: 40, color: mh('#a2937d', '#6a5a62', k), seed: 9, haze: [mh('#e6c7a0', '#e2976a', k), 0.2 + 0.1 * k], x0: -2000, x1: 2200, minarets: [-120, 480] });
-  T.plume(R, 300, 60, t, { depth: 0.18, age: 1, height: 360, width: 60, alpha: 0.4, color: col([[110, 100, 92], [90, 76, 80]]) });
 
   // the far side of the street
   for (const b of BLOCKS) if (near(b.x, b.x + b.w)) T.block(R, b, t);
@@ -51186,29 +52959,9 @@ function orangeTree(seed) {
     c.moveTo(0, -140);
     c.lineTo(30, -196);
     c.stroke();
-    const greens = ['#3a6a26', '#4a7e30', '#5e9438', '#2e5a22'];
+    canopy(c, 0, -228, 118, 82, { seed: seed + 40, leaf: 7.5, clumps: 14 });
     const clumps = [];
-    for (let i = 0; i < 34; i++) {
-      const a = rg() * TAU;
-      const rr = Math.sqrt(rg());
-      clumps.push([Math.cos(a) * 106 * rr, -228 + Math.sin(a) * 66 * rr, 24 + rg() * 20]);
-    }
-    for (const [x, y, r] of clumps) {
-      c.fillStyle = shadeHex(greens[Math.floor(rg() * 4)], 0.6);
-      c.beginPath();
-      c.arc(x + 3, y + 6, r, 0, TAU);
-      c.fill();
-    }
-    for (const [x, y, r] of clumps) {
-      c.fillStyle = greens[Math.floor(rg() * 4)];
-      c.beginPath();
-      c.arc(x, y, r * 0.88, 0, TAU);
-      c.fill();
-      c.fillStyle = 'rgba(214,238,130,0.3)';
-      c.beginPath();
-      c.arc(x - r * 0.25, y - r * 0.3, r * 0.5, 0, TAU);
-      c.fill();
-    }
+    for (let i = 0; i < 24; i++) clumps.push([(rg() - 0.5) * 170, -228 + (rg() - 0.3) * 100, 20]);
     for (let i = 0; i < 9; i++) {
       const [x, y] = clumps[Math.floor(rg() * clumps.length)];
       c.fillStyle = '#f08a1c';
