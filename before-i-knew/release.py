@@ -75,7 +75,7 @@ def main():
     game = root / 'before-i-knew.html'
     (out / 'before-i-knew.html').write_bytes(game.read_bytes())
     (out / 'README.txt').write_text(README, encoding='utf-8')
-    pics = sorted(shots.glob('*.png')) if shots.exists() else []
+    pics = sorted([*shots.glob('*.png'), *shots.glob('*.jpg')]) if shots.exists() else []
     if not pics:
         print('note: no screenshots in release/shots/ yet')
     z = out / 'before-i-knew.zip'

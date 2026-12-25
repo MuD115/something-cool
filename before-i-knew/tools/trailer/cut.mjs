@@ -10,7 +10,7 @@ export const CUT = [
  { clip: 'lanes', s: 2.8 }, { clip: 'wall', s: 2.8 }, { clip: 'kerb', s: 2.8 },
  { card: 'night', s: 2.4 },
  { clip: 'cloth', s: 3 }, { clip: 'ruin', s: 2.8 }, { clip: 'wedding', s: 2.6 },
- { clip: 'damascus', s: 2.7 }, { clip: 'eid', s: 2.7 }, { clip: 'protest', s: 2.7 },
+ { clip: 'damascus', s: 2.7 }, { clip: 'eid', s: 2.7 }, { clip: 'court', s: 2.7 },
  { clip: 'azan', s: 7.6 },
  { card: 'five', s: 2.6 },
  { clip: 'east', s: 2.4 }, { clip: 'candle', s: 2.8 }, { clip: 'tunnel', s: 2 }, { clip: 'class', s: 2.4 }, { clip: 'wolf', s: 3 },

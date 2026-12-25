@@ -1,7 +1,7 @@
 // The trailer's own score, in Bayati on D: Ahmad's theme on a ney, an oud, a low drone.
 import { launch } from '../../tests/harness.mjs';
 import { at, TOTAL } from './cut.mjs';import fs from 'node:fs';
-const A={};for(const k of ['walk','school','part','tonight','strike','news','hour','lanes','kerb','night','cloth','damascus','eid','protest','azan','five','east','class','title'])A[k]=at(k);
+const A={};for(const k of ['walk','school','part','tonight','strike','news','hour','lanes','kerb','night','cloth','damascus','eid','court','azan','five','east','class','title'])A[k]=at(k);
 const t=await launch();const {page}=await t.open({});
 const b64=await page.evaluate(async([A,T])=>{
 const SR=48000,c=new OfflineAudioContext(2,Math.ceil(SR*T),SR);

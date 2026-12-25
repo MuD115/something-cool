@@ -8287,9 +8287,8 @@ function mixPose(a, b, k) {
   return o;
 }
 
-{ TAU };
 
-return { LEG, MOTION, amplify, MOTION_SOURCES, mixPose };
+return { LEG, MOTION, amplify, MOTION_SOURCES, mixPose, TAU };
 })();
 
 // ---- src/rigs/ragdoll.js
@@ -17561,7 +17560,7 @@ function drawStreet(R, g) {
   // the school and the children's scrap
   if (near(X.collapsed - 100, X.school + 600)) {
     T.rubble(R, X.collapsed, 400, 230, { seed: 50, color: '#b9aa8a' });
-    T.block(R, { x: X.school, w: 520, floors: 3, fh: 130, color: '#c8b999', seed: 44, pocks: 6, shopFront: true, graffiti: [['مدرسة', 0.45, -320, 30, 'rgba(60,70,90,0.7)']] }, t);
+    T.block(R, { x: X.school, w: 520, floors: 3, fh: 130, color: '#c8b999', seed: 44, pocks: 6, shopFront: true, graffiti: [['مدرسة', 0.62, -234, 34, 'rgba(60,70,90,0.8)', 0]] }, t);
     R.paint((c) => {
       // the basement stairwell: a doorway a man walks into without stooping
       c.fillStyle = '#0c0a08';
@@ -18492,9 +18491,8 @@ function surfaceAt(x) {
   return 'grit';
 }
 
-{ Person, POSES };
 
-return { X, sunLook, shearFor, drawStreet, drawStairwell, stairLook, drawFlashback, flashLook, surfaceAt };
+return { X, sunLook, shearFor, drawStreet, drawStairwell, stairLook, drawFlashback, flashLook, surfaceAt, Person, POSES };
 })();
 
 // ---- src/story/life-lines.js
@@ -24341,7 +24339,7 @@ const ACT3R = {
   },
 };
 
-return { ACT3R };
+return { along, ACT3R };
 })();
 
 // ---- src/story/act3w-set.js
@@ -34341,8 +34339,23 @@ function drawSchool(R, g, { t = 0 } = {}) {
   });
   R.paint((c) => {
     // erased smears, and the lesson: a date and a line of Arabic, a sum
-    c.fillStyle = 'rgba(210,215,205,0.08)';
-    for (let k = 0; k < 7; k++) c.fillRect(bx0 + 20 + k * 70, by0 + 6 + (k % 3) * 30, 90, 18);
+    c.save();
+    c.beginPath();
+    c.rect(bx0, by0, bw, bh);
+    c.clip();
+    c.lineCap = 'round';
+    for (let k = 0; k < 26; k++) {
+      // the duster's arcs, one over another
+      c.strokeStyle = `rgba(210,215,205,${0.018 + (k % 4) * 0.008})`;
+      c.lineWidth = 16 + (k % 3) * 6;
+      const sx = bx0 + ((k * 137) % bw);
+      const sy = by0 + 16 + ((k * 61) % (bh - 24));
+      c.beginPath();
+      c.moveTo(sx - 60, sy + 12);
+      c.quadraticCurveTo(sx, sy - 20, sx + 70, sy + 8);
+      c.stroke();
+    }
+    c.restore();
     c.fillStyle = 'rgba(236,236,226,0.85)';
     c.textAlign = 'right';
     c.direction = 'rtl';
@@ -38531,7 +38544,7 @@ function groundFrom(L, h, xa, xb, w = 8) {
   }
 }
 
-return { lines, fadeTo, actor, clearPeople, moveTo, floorSolid, rampSolids, groundFrom };
+return { lines, tween, fadeTo, actor, clearPeople, moveTo, whiteOnBlack, floorSolid, rampSolids, groundFrom };
 })();
 
 // ---- src/story/act4-lines.js
@@ -45398,6 +45411,12 @@ const ACT4 = {
     g.lock(false);
     g.runner.run(g.walkNpc(a.jerry, X5.boys + 300, { speedScale: 0.95 }));
     if (g.state.path === 'witness') g.runner.run(this.umSaid(g));
+  },
+
+  // In Ahmad's classroom the frame stays in the room, not in its end wall.
+  camera(g) {
+    if (g.a?.mem !== 'school') return null;
+    return { x: Math.min(g.player.x + (g.lead ?? 110), END.school[0] - 40), y: -205, view: 1250 };
   },
 
   // Um Said, who went out to Ahmad, is at her door; she knows Sami's step now.
