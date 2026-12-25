@@ -954,9 +954,19 @@ function* lendHand(g, w) {
   if (TAKE_OVER.has(kind)) {
     // he steps back a pace and hands over the tool; Sami works it a while
     const home = w.x;
-    yield* g.walkPlayer(home - w.f * 90);
+    const work = w.override;
+    const go = function* (x) {
+      const f = w.f;
+      w.override = null;
+      w.faceLock = f; // backing off, still looking at the job
+      yield* g.walkNpc(w, x, { speedScale: 0.45 });
+      w.faceLock = 0;
+      w.f = f;
+      w.override = work;
+    };
+    if (Math.sign(p.x - home) === -w.f) yield* g.walkPlayer(home - w.f * 150);
     w.paused = true;
-    w.place(home - w.f * 70);
+    yield* go(home - w.f * 78);
     yield* g.walkPlayer(home);
     p.f = w.f;
     const t0 = p.time;
@@ -969,7 +979,7 @@ function* lendHand(g, w) {
     p.override = null;
     p.rig.prop = prop;
     yield* g.walkPlayer(home + w.f * 120);
-    w.place(home);
+    yield* go(home);
     w.paused = false;
   } else {
     // beside him, a hand on the work
@@ -1099,6 +1109,7 @@ export function restoreWorkers(g) {
   for (const w of g.workers || []) {
     if (w.level !== g.level) continue;
     w.visible = true;
+    if (!w.span && !w.scripted) w.place(w.work.x0);
     if (!g.npcs.includes(w)) g.npcs.push(w);
   }
 }

@@ -306,6 +306,53 @@ export class Game {
     yield () => w.goal === null;
   }
 
+  // Sami comes to stand by someone, a talking distance off, facing them: on
+  // the side he came from, unless there's a reason to take the other.
+  *standBy(w, { gap = 68, side = 0 } = {}) {
+    let s = side || (this.player.x < w.x ? -1 : 1);
+    const full = (k) => this.npcs.some((o) => o !== w && o.visible !== false && !o.depthK && Math.abs(o.x - (w.x + k * gap)) < 40 && Math.abs(o.y - w.y) < 40);
+    if (!side && full(s) && !full(-s)) s = -s;
+    yield* this.walkPlayer(w.x + s * gap);
+    this.player.f = -s;
+  }
+
+  // People keep out of one another. When two have been standing in the same
+  // place for a moment, one of them takes a step clear: whoever is free to
+  // (not sitting, not at work, not doing something with their legs), and
+  // Sami himself only while a scene is holding him.
+  spacing(dt) {
+    const p = this.player;
+    const legs = (w) => {
+      const o = w.override;
+      if (!o) return true;
+      if (typeof o === 'function' || o.seat != null || (o.torso ?? 0) > 0.6) return false;
+      return Math.abs(o.thighN ?? 0) < 0.55 && Math.abs(o.thighF ?? 0) < 0.55 && Math.abs(o.shinN ?? 0) < 0.7;
+    };
+    const here = [];
+    for (const w of [p, ...this.npcs]) {
+      if (w.visible === false || w.depthK || w.down || w.scripted || w.mantle || !w.onGround || w.stance === 'prone') continue;
+      const still = Math.abs(w.vx) < 3 && (w === p ? !this.autoWalk : w.goal === null || w.goal === undefined);
+      w.stillT = still ? (w.stillT || 0) + dt : 0;
+      if (still && !w.aside) here.push(w);
+    }
+    const free = (w) => !w.work && !w.carry && legs(w) && (w !== p || (this.locked && this.scene === 'street' && !p.override));
+    for (let i = 0; i < here.length; i++)
+      for (let k = i + 1; k < here.length; k++) {
+        const a = here[i];
+        const b = here[k];
+        const gap = 46 * Math.min(1, (a.rig.scale + b.rig.scale) / 2);
+        const d = Math.abs(a.x - b.x);
+        if (d > gap - 6 || Math.abs(a.y - b.y) > 40 || Math.min(a.stillT, b.stillT) < 0.3) continue;
+        // the one who came last gives way
+        const [m, o] = [a, b].sort((u, v) => u.stillT - v.stillT).sort((u, v) => free(v) - free(u));
+        if (!free(m)) continue;
+        const taken = (x) => here.some((w) => w !== m && Math.abs(w.x - x) < gap - 8) || !(x > this.level.bounds[0] + 30 && x < this.level.bounds[1] - 30);
+        const away = Math.sign(m.x - o.x) || -m.f;
+        const x = [o.x + away * gap, o.x - away * gap, o.x + away * gap * 2, o.x - away * gap * 2].find((x) => !taken(x));
+        if (x !== undefined) m.aside = { x, f: m.f, t: 2 };
+      }
+  }
+
   *walkPlayer(x, { run = false } = {}) {
     const [b0, b1] = this.level.bounds;
     this.autoWalk = { x: Math.min(b1 - 16, Math.max(b0 + 16, x)), run };
@@ -571,6 +618,7 @@ export class Game {
         if (w.goTo(w.goal, dt, w.goalOpts || {})) w.goal = null;
       } else w.update(dt, {});
     }
+    if (this.scene === 'street') this.spacing(dt);
 
     this.tools(dt);
     this.updateFocus(dt);

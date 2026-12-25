@@ -333,9 +333,28 @@ export class Walker {
 
     if (intent.stance) this.setStance(intent.stance);
 
+    // a step aside, out of someone else's place (see Game.spacing): taken
+    // only while nothing else moves him, and without turning to look
+    if (this.aside) {
+      const d = this.aside.x - this.x;
+      if (intent.move || Math.abs(d) < 3 || (this.aside.t -= dt) < 0) {
+        if (this.faceLock === this.aside.f) this.faceLock = 0;
+        this.aside = null;
+      } else {
+        this.faceLock = this.aside.f;
+        intent = { ...intent, move: Math.sign(d) * clamp(Math.abs(d) / 60, 0.22, 0.5) };
+      }
+    }
+
     let speed = SPEED[this.stance];
     if (this.stance === 'stand' && intent.run && !this.carry) speed = SPEED.run;
     if (this.carry && this.stance === 'stand') speed = SPEED.carry;
+    // getting down or up takes the body's whole attention: he hardly travels
+    // until he's there, so nothing slides
+    if (this.stanceT > 0 && this.onGround) {
+      const deep = this.stance === 'prone' || this.stanceFrom === 'prone';
+      speed *= deep ? 0.06 + 0.5 * smooth(0.3, 0, this.stanceT) : 0.45;
+    }
     const move = intent.move || 0;
     const target = move * speed;
     // ease in and out of a walk rather than snapping to speed
@@ -391,7 +410,10 @@ export class Walker {
         this.blocked = 'ceiling';
       }
     }
-    nx = clamp(nx, L.bounds[0] + HALF_W, L.bounds[1] - HALF_W);
+    // (someone coming in from beyond the edge, or left outside while the story
+    // is in another room, isn't snatched to it)
+    const [b0, b1] = L.bounds;
+    if (this.x >= b0 && this.x <= b1) nx = clamp(nx, b0 + HALF_W, b1 - HALF_W);
     const moved = nx - this.x;
     this.x = nx;
 
@@ -445,7 +467,7 @@ export class Walker {
     const poses = [];
     for (const [g, w] of parts) {
       if (w <= 0.001) continue;
-      const k = Math.round(clamp(speed / g.natural, 0.6, 1.35) * 20) / 20;
+      const k = Math.round(clamp(speed / this.rig.scale / g.natural, 0.6, 1.35) * 20) / 20;
       eff += footStride(g, k) * this.rig.scale * w;
       wsum += w;
       poses.push([g, k, w]);
@@ -491,8 +513,10 @@ export class Walker {
         target = { ...c, torso: c.torso + 0.015 * Math.sin(tt * 2.1), head: c.head + Math.max(0, Math.sin(tt * 0.3) - 0.7) * 0.6 * Math.sin(tt * 1.1), armN: c.armN + 0.02 * Math.sin(tt * 2.1) };
       }
     } else if (speed > 4) {
-      const wj = smooth(175, 255, speed);
-      const wr = smooth(255, 320, speed);
+      // (a child's legs are running at a pace a grown man walks)
+      const rel = speed / this.rig.scale;
+      const wj = smooth(175, 255, rel);
+      const wr = smooth(255, 320, rel);
       target = this.gait(dt, speed, [[GAITS.walk, 1 - wj], [GAITS.jog, wj * (1 - wr)], [GAITS.run, wr]]);
       if (this.carry) target = { ...target, ...POSES.carry, thighN: target.thighN, shinN: target.shinN, thighF: target.thighF, shinF: target.shinF, torso: -0.08 };
     } else {
@@ -596,6 +620,11 @@ export class Walker {
         if (this.ovT >= 1) this.ovFrom = null;
         else op = blendPose(this.ovFrom, op, smoothstep01(this.ovT));
       }
+      // a held pose is the upper body's while he's on the move: the legs walk
+      if (typeof this.override !== 'function' && speed > 8 && op.seat == null && (op.torso ?? 0) < 1 && this.onGround) {
+        const c = this.cur;
+        op = { ...op, thighN: c.thighN, shinN: c.shinN, thighF: c.thighF, shinF: c.shinF };
+      }
       final = blendPose(this.cur, op, this.overrideBlend);
       this.ovRelease = op;
     } else if (this.ovRelease && this.overrideBlend > 0) {
@@ -612,8 +641,26 @@ export class Walker {
 
     const r = this.rig;
     // feet that are down stay where they landed, and stand on what's there
-    if (this.onGround && !this.mantle && !this.override && this.stance !== 'prone' && this.visible) final = this.plantFeet(final, dt, speed);
-    else this.locks = null;
+    const upright = this.onGround && !this.mantle && !this.scripted && this.stance !== 'prone' && final.seat == null && (final.torso ?? 0) < 1.1 && this.visible;
+    if (upright && speed > 4) {
+      final = this.plantFeet(final, dt, speed);
+      this.feet = null;
+      this.walked = true;
+    } else if (upright) {
+      final = this.standFeet(final, dt);
+      this.locks = null;
+    } else {
+      this.locks = null;
+      this.feet = null;
+    }
+    // where the feet were drawn, for the next frame to go on from
+    this.drawnFeet = null;
+    if (upright) {
+      r.setPose(final);
+      r.local = null;
+      const j = r.solve();
+      this.drawnFeet = { N: this.x + j.footN[0] * this.f * r.scale, F: this.x + j.footF[0] * this.f * r.scale };
+    }
     // any change of facing is a quick turn, never a flip (scripts too)
     if (r.f !== undefined && r.f !== this.f && r.flipK >= 1) r.pivot();
     // the body's acceleration, for what hangs from it
@@ -625,6 +672,84 @@ export class Walker {
     r.y = this.y;
     r.f = this.f;
     r.grounded = true;
+  }
+
+  // Standing still, the feet stay where they are. When the pose wants one
+  // somewhere else (he has just stopped, turned, squared up to someone) it is
+  // picked up and put there, one foot and then the other, never slid.
+  standFeet(pose, dt) {
+    const r = this.rig;
+    r.setPose(pose);
+    r.local = null;
+    const j = r.solve();
+    const h = r.hipHeight();
+    const sc = r.scale;
+    const want = {};
+    const held = {};
+    for (const s of ['N', 'F']) {
+      const foot = j['foot' + s];
+      want[s] = this.x + foot[0] * this.f * sc;
+      held[s] = h - (foot[1] + footDrop(pose['shin' + s])) <= 8; // on the ground in this pose?
+    }
+    if (!this.feet) {
+      const d = this.drawnFeet;
+      const near = (s) => (d && Math.abs(d[s] - want[s]) < 60 * sc ? d[s] : want[s]);
+      this.feet = { N: { x: near('N'), t: 1 }, F: { x: near('F'), t: 1 } };
+    }
+    const ft = this.feet;
+    const off = (s) => (held[s] ? Math.abs(want[s] - ft[s].x) : 0);
+    const order = off('N') >= off('F') ? ['N', 'F'] : ['F', 'N'];
+    for (const s of order) {
+      const o = s === 'N' ? 'F' : 'N';
+      if (ft[s].t >= 1 && off(s) > 4.5 * sc && (ft[o].t >= 1 || ft[o].t > 0.7)) {
+        ft[s].from = ft[s].x;
+        ft[s].t = 0;
+      }
+    }
+    const out = { ...pose };
+    for (const s of ['N', 'F']) {
+      const q = ft[s];
+      const foot = j['foot' + s];
+      const shin = pose['shin' + s];
+      if (!held[s]) {
+        q.x = want[s];
+        q.t = 1;
+        continue;
+      }
+      let lift = 0;
+      if (q.t < 1) {
+        q.t = Math.min(1, q.t + dt / 0.24);
+        q.x = lerp(q.from, want[s], smooth(0, 1, q.t));
+        lift = Math.sin(q.t * Math.PI) * Math.min(8, 2.5 + Math.abs(want[s] - q.from) * 0.16);
+      }
+      const gy = this.level.groundAt(q.x, this.y - 60);
+      const dG = clamp((gy - this.y) / sc, -30, 12);
+      let tx = (q.x - this.x) / (this.f * sc);
+      let ty = foot[1] + dG - lift;
+      if (Math.abs(tx - foot[0]) < 0.05 && Math.abs(ty - foot[1]) < 0.05) continue;
+      const a1 = LIMB.thigh;
+      const a2 = LIMB.shin;
+      const max = (a1 + a2) * 0.999;
+      let d = Math.hypot(tx, ty);
+      if (d > max) {
+        // (the hip has come down or gone too far for that leg: let it reach)
+        const room = Math.sqrt(Math.max(0, max * max - Math.min(ty, max) ** 2));
+        tx = clamp(tx, -room, room);
+        d = Math.hypot(tx, ty);
+        if (d > max) {
+          ty *= max / d;
+          tx *= max / d;
+          d = max;
+        }
+        if (q.t >= 1) q.x = this.x + tx * this.f * sc;
+      }
+      const phi = Math.atan2(tx, ty);
+      const th = phi + Math.acos(clamp((a1 * a1 + d * d - a2 * a2) / (2 * a1 * d), -1, 1));
+      out['thigh' + s] = th;
+      out['shin' + s] = Math.atan2(tx - Math.sin(th) * a1, ty - Math.cos(th) * a1);
+      void shin;
+    }
+    return out;
   }
 
   // Foot planting. A foot the clip puts on the ground is locked to the
@@ -651,8 +776,9 @@ export class Walker {
       const lift = h - (foot[1] + footDrop(shin));
       const ax = this.locks['ax' + s];
       this.locks['ax' + s] = foot[0];
-      const back = ax == null || foot[0] - ax <= 0.02;
-      const down = lift <= 6.5 && back;
+      // (reaching out in front, it's planted where it first touches)
+      const back = ax == null || foot[0] - ax <= 0.02 || (foot[0] > 14 && lift <= 6) || (this.locks[s] != null && foot[0] > 14 && lift <= 6.5);
+      const down = lift <= 6.5 + smooth(150, 300, speed / sc) * 4 && back;
       const wx = this.x + foot[0] * this.f * sc;
       // the ground under this foot, relative to where the body stands
       const gy = this.level.groundAt(wx, this.y - 60);
@@ -663,7 +789,7 @@ export class Walker {
       if (down && speed > 4) {
         if (lock == null) this.locks[s] = wx;
         else tx = (lock - this.x) / (this.f * sc);
-        this.locks['k' + s] = Math.min(1, this.locks['k' + s] + dt * 20);
+        this.locks['k' + s] = Math.min(1, this.locks['k' + s] + dt * (20 + speed / sc / 14));
       } else {
         this.locks[s] = null;
         this.locks['k' + s] = Math.max(0, this.locks['k' + s] - dt * 10);

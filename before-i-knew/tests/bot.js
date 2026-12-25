@@ -128,6 +128,7 @@ window.bot = {
       this.decide();
       const st = g.state;
       g.update(dt);
+      window.audit?.step(dt);
       if (g.state !== st) {
         this.used = {};
         this.dir = 1;

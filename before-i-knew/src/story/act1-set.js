@@ -322,7 +322,7 @@ function streetLife(R, g, t, near) {
     A.smoke(R, px, py - 52, t, { warm, h: 170, w: 18, alpha: 0.26, seed: sd });
   }
   // pigeons: two on rooftops and walls, a flock across the sky now and then
-  const sit = [[6160, -224, 1], [X.coverWall + 20, -108, 2], [X.catWall - 28, -151, 3], [X.kerb + 140, -41, 4]];
+  const sit = [[6160, -224, 1], [X.coverWall + 20, -108, 2], [X.catWall - 28, -151, 3], [X.kerb + 262, -41, 4]];
   for (const [px, py, sd] of sit) if (near(px - 30, px + 30)) A.perch(R, px, py, t, sd);
   A.flock(R, cx, t, { y: -360, n: 5, every: 47, dur: 11, seed: 1 });
   A.flock(R, cx, t, { y: -300, n: 3, every: 61, dur: 13, seed: 5, dir: -1 });
@@ -649,8 +649,8 @@ export function drawStreet(R, g) {
     // a fallen concrete beam propped on two blocks by the kerb: where people
     // sit to wait for news (and where Sami sits, if he says nothing)
     R.cast((c) => {
-      const x0 = X.kerb + 100;
-      const x1 = X.kerb + 222;
+      const x0 = X.kerb + 170;
+      const x1 = X.kerb + 296;
       extrudeRect(c, x0 + 6, -24, 22, 24, 12, { color: '#8e8676' });
       extrudeRect(c, x1 - 30, -24, 22, 24, 12, { color: '#8e8676' });
       c.fillStyle = '#8e8676';
@@ -681,11 +681,11 @@ export function drawStreet(R, g) {
     });
     // the walkie-talkie man's upturned crate
     R.cast((c) => {
-      extrudeRect(c, X.olive - 30, -30, 40, 30, 14, { color: '#6a5238' });
+      extrudeRect(c, X.olive + 42, -30, 40, 30, 14, { color: '#6a5238' });
       c.fillStyle = '#6a5238';
-      c.fillRect(X.olive - 30, -30, 40, 30);
+      c.fillRect(X.olive + 42, -30, 40, 30);
       c.fillStyle = 'rgba(0,0,0,0.25)';
-      for (let i = 0; i < 3; i++) c.fillRect(X.olive - 30, -26 + i * 9, 40, 2);
+      for (let i = 0; i < 3; i++) c.fillRect(X.olive + 42, -26 + i * 9, 40, 2);
     });
     deadOlive(R, X.olive, t);
   }

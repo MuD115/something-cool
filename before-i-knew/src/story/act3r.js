@@ -209,6 +209,8 @@ export const ACT3R = {
     // the torch: first, just enough light to see the ground
     g.lock(false);
     g.active = 'torch';
+    // (he won't step out into the open until the torch is put away)
+    g.gate = (m) => (m > 0 && p.x > X1.open - 30 ? 0 : m);
     yield* say(g, 'torch_tip');
     g.text.objective(OBJ.crank);
     g.prompt('use', 'اضغط مطوّلاً لتدوير المصباح، ثم اضغط مرة لإضاءته', 'Hold to crank the torch, then tap to switch it on');
@@ -397,9 +399,11 @@ export const ACT3R = {
     // he walks back into the dark, the cloth folded under his arm
     yield 1;
     p.override = null;
-    g.s1.place(X1.bags[0] + 60);
     g.camOverride = null;
     const t0 = g.time;
+    // the soldier sees him past the sandbags, and stops there
+    g.s1.override = RIFLE;
+    g.runner.run(g.walkNpc(g.s1, X1.bags[0] + 60, { speedScale: 0.7 }));
     yield* g.walkPlayer(X1.stop - 200);
     yield () => g.time - t0 > 3;
     yield* this.finish(g);

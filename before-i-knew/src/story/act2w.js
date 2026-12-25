@@ -78,7 +78,7 @@ export const ACT2W = {
       ['knead', 830, { f: 1 }],
       ['chat', 1460, { f: -1 }],
       ['generator', 2230, { f: 1 }],
-      ['laundry', 3700, { f: 1 }],
+      ['laundry', 4080, { f: 1 }],
       ['tap', 4260, { f: -1 }],
     ]);
     for (const id of ['torch', 'mirror', 'walkie']) if (!s.tools.includes(id)) s.tools.push(id);
@@ -110,7 +110,7 @@ export const ACT2W = {
     p.f = 1;
     if (cp === 'wallW') {
       g.a.metUmSaid = g.a.ate = true;
-      p.place(XW.wall - 300);
+      p.place(XW.wall - 400);
     } else p.place(XW.start + 60);
     g.runner.run(this.open(g, cp !== 'wallW'));
   },
@@ -294,6 +294,9 @@ export const ACT2W = {
     g.lock();
     p.vx = 0;
     const spot = SPOTS.find((q) => q[0] === id);
+    // not from inside someone else's place
+    const by = g.npcs.find((w) => w.visible && Math.abs(w.x - p.x) < 50 && Math.abs(w.y - p.y) < 40);
+    if (by) yield* g.standBy(by, { gap: 66 });
     p.f = spot[1] >= p.x ? 1 : -1;
     p.override = CAMERA_UP;
     yield 0.7;

@@ -235,7 +235,7 @@ export const ACT3V = {
     p.f = 1;
     yield* this.dreamIn(g, 2.6);
     const [c] = MEM.classroom;
-    yield* this.enter(g, 'classroom', c - 330, { cam: { x: c, y: -170, view: 900 } });
+    yield* this.enter(g, 'classroom', c - 392, { cam: { x: c, y: -170, view: 900 } });
     a.empty = 0;
     a.dreamK = 1;
     g.sound.setMuffle(0, 0.5);
@@ -541,7 +541,7 @@ export const ACT3V = {
     // people pouring out of the mosque, and not going home
     const outfits = ['man', 'man2', 'man3', 'fadi', 'spotter', 'medic', 'man', 'man2', 'man3', 'boy', 'man', 'man2', 'man3', 'man', 'fadi', 'man2', 'medic', 'man3', 'man', 'spotter', 'man2', 'man'];
     const crowd = outfits.map((o, i) => {
-      const w = actor(g, o, c - hw + 330 + i * 46 + (i % 3) * 13, { f: 1, scale: o === 'boy' ? 0.85 : 0.96 + (i % 4) * 0.02 });
+      const w = actor(g, o, c - hw + 345 + i * 50 + (i % 3) * 6, { f: 1, scale: o === 'boy' ? 0.85 : 0.96 + (i % 4) * 0.02 });
       // some walk with a fist up, as the chant goes
       if (i % 3 === 1) w.arms = { armN: 2.7, foreN: 3.0 };
       return w;

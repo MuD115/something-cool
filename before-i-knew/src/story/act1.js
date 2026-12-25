@@ -125,7 +125,9 @@ export const ACT1 = {
     kh.brain = (dt) => {
       const p = g.player;
       if (g.a.khaledMode === 'follow') {
-        const target = Math.max(kh.x, p.x + 88);
+        let target = Math.max(kh.x, p.x + 88);
+        // (not where a neighbour is standing at his work)
+        for (const w of g.workers || []) if (w.level === g.level && Math.abs(w.x - target) < 54) target = Math.max(target, w.x + 60);
         if (g.a.holdAhmad && kh.x >= g.a.holdAhmad) kh.update(dt, { stance: kh.stance });
         else if (target - kh.x > 8) kh.goTo(Math.min(target, g.a.holdAhmad ?? Infinity), dt, { speedScale: 0.55 });
         else kh.update(dt, {});
@@ -364,7 +366,8 @@ export const ACT1 = {
     if (i === 0) {
       g.state.compassion += 1;
       g.state.helped_old_man = true;
-      yield* g.walkPlayer(X.oldMan + 10);
+      yield* g.walkPlayer(X.oldMan - 62);
+      p.f = 1;
       old.f = -1;
       old.override = { ...POSES.stand, torso: 0.1 };
       yield* g.say(OLD, ['الله يخلّيك يا ابني...', 'God bless you, son...']);
@@ -392,7 +395,7 @@ export const ACT1 = {
         (function* () {
           while (a.carryWalk) {
             // a step behind him, never ahead, and never faster than he can
-            old.goal = Math.min(X.door + 70, Math.max(old.x, p.x - 46));
+            old.goal = Math.min(X.door + 70, Math.max(old.x, p.x - 66));
             old.goalOpts = { speedScale: 0.6 };
             yield 0.15;
           }
@@ -604,20 +607,31 @@ export const ACT1 = {
     g.kids = kids;
     g.runnerKids = runners;
     // the others play: dash between piles, calling out finds
+    // each has a pile to himself, sorts through it a while, and is off to
+    // another nobody's at
+    const piles = [-240, 30, 110, 190, 270, 350].map((dx) => X.scrap + dx);
+    const nextPile = (k) => {
+      const taken = [g.player, g.layla, g.boy, ...runners].filter((w) => w !== k).map((w) => w.goal ?? w.x);
+      const open = piles.filter((x) => Math.abs(x - k.x) > 60 && taken.every((t) => Math.abs(t - x) > 52));
+      return open.length ? open[Math.floor(Math.random() * open.length)] : k.x;
+    };
     runners.forEach((k, i) => {
       k.play = true;
+      k.sortT = 0.4 + i * 0.9;
       k.brain = (dt) => {
         if (k.hide) {
           if (k.goTo(X.stairs, dt, { run: true })) enterDoor(g, k);
           return;
         }
         if (k.play) {
-          if (k.goal === null || k.goal === undefined) {
-            k.override = null;
-            k.goal = X.scrap - 120 + ((Math.sin(g.time * 0.7 + i * 2) + 1) / 2) * 360;
-          }
+          if (k.sortT > 0.35 && Math.abs(k.x - g.player.x) < 44) k.sortT = 0.35; // room for Sami
+          if (k.sortT < 0.35) k.override = null; // up on his feet first
+          if ((k.sortT -= dt) > 0) return k.update(dt, {});
+          if (k.goal === null || k.goal === undefined) k.goal = nextPile(k);
           if (k.goTo(k.goal, dt, { run: true, speedScale: 0.7 })) {
             k.goal = null;
+            k.override = POSES.sort;
+            k.sortT = 1.6 + Math.random() * 2.6;
           }
         } else k.update(dt, {});
       };
@@ -692,7 +706,7 @@ export const ACT1 = {
     const p = g.player;
     const l = g.layla;
     // they turn to each other; she looks up from her sorting
-    p.f = l.x < p.x ? -1 : 1;
+    yield* g.standBy(l, { gap: 72 });
     const was = { f: l.f, override: l.override };
     l.f = p.x < l.x ? -1 : 1;
     l.override = { ...(was.override || POSES.sort), torso: 0.55, head: -0.45 };
@@ -1186,11 +1200,11 @@ export const ACT1 = {
   buildNews(g) {
     const L = g.level;
     const people = [
-      g.npc('woman', X.kerb + 140, { f: -1 }),
-      g.npc('man2', X.olive + 60, { f: -1 }),
-      g.npc('woman2', X.olive + 130, { f: -1 }),
-      g.npc('man', X.olive - 10, { f: 1 }),
-      g.npc('man3', X.olive + 190, { f: -1 }),
+      g.npc('woman', X.kerb + 215, { f: -1 }),
+      g.npc('man2', X.olive + 122, { f: -1 }),
+      g.npc('woman2', X.olive + 186, { f: -1 }),
+      g.npc('man', X.olive + 62, { f: 1 }),
+      g.npc('man3', X.olive + 250, { f: -1 }),
     ];
     // a woman sits on the kerb, her face in her hands
     people[0].override = { ...POSES.kerb, head: 0.8, armN: 1.3, foreN: 2.7, armF: 1.2, foreF: 2.6 };
@@ -1337,7 +1351,7 @@ export const ACT1 = {
       s.grief_response = 'witness';
       s.path = 'witness';
       p.override = null;
-      g.runner.run(g.walkPlayer(X.olive - 90));
+      g.runner.run(g.walkPlayer(X.olive - 58));
       g.walkieMan.f = -1;
       yield* g.say(SAMI, ['مين عمل هيك. من وين إجت الطلقة.', 'Who did this. Where did the shot come from.']);
       yield GAP;
@@ -1357,9 +1371,9 @@ export const ACT1 = {
       // He sits on the kerb, in the exact spot where the woman was sitting.
       const woman = g.newsPeople[0];
       woman.override = null;
-      g.runner.run(g.walkNpc(woman, X.kerb + 300, { speedScale: 0.5 }));
+      g.runner.run(g.walkNpc(woman, X.olive + 312, { speedScale: 0.5 }));
       p.override = null;
-      yield* g.walkPlayer(X.kerb + 130);
+      yield* g.walkPlayer(X.kerb + 215);
       p.f = 1;
       const t0 = g.time;
       yield () => {
@@ -1367,8 +1381,8 @@ export const ACT1 = {
         return g.time - t0 > 2;
       };
       g.abu.override = null;
-      yield* g.walkNpc(g.abu, X.kerb + 190, { speedScale: 0.4 });
-      g.abu.f = -1;
+      yield* g.walkNpc(g.abu, X.kerb + 146, { speedScale: 0.4 });
+      g.abu.f = 1;
       g.abu.override = { ...POSES.kerb, head: 0.2 };
       // Time passes: the light moves, a shadow extends over them.
       g.a.compress = g.time;

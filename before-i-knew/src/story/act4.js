@@ -170,6 +170,7 @@ export const ACT4 = {
     const path = stairPath().slice().reverse();
     g.level.bounds = [-1e6, 1e6];
     p.place(path[0][0], path[0][1]);
+    p.scripted = true; // the stairs hold him, not the ground below them
     g.camOverride = { x: path[0][0], y: path[0][1] - 140, view: 820 };
     g.snapCamera();
     g.sound.ambience({ wind: 0.1, air: 0.18 }, 0.8);
@@ -188,12 +189,12 @@ export const ACT4 = {
     yield () => a.along >= a.pathLen - 1;
     a.path = null;
     g.gate = null;
-    p.scripted = false;
     p.scriptedSpeed = 0;
     g.prompt(null);
     g.lock();
     p.override = null;
     yield* fadeTo(g, 1, 0.8);
+    p.scripted = false;
     yield* this.street(g, false);
   },
 
@@ -395,8 +396,8 @@ export const ACT4 = {
     moveTo(g, END.nomans, NOMANS.edge);
     a.lifted = 0;
     // who comes: Abu Yazan, and Raed with the white cloth on a rod (not after the anger: two only)
-    const abu = actor(g, 'abuyazan', NOMANS.edge - 70, { f: 1 });
-    const raed = anger ? null : actor(g, 'man2', NOMANS.edge + 60, { f: 1, o: { beard: 'stubble', hair: '#1d1712' } });
+    const abu = actor(g, 'abuyazan', NOMANS.edge - 104, { f: 1 });
+    const raed = anger ? null : actor(g, 'man2', NOMANS.edge + 118, { f: 1, o: { beard: 'stubble', hair: '#1d1712' } });
     const cloth = raed || abu;
     cloth.rig.prop = (c, hand) => whiteCloth(c, hand, g.time);
     cloth.arms = { armN: 2.55, foreN: 2.75 };
@@ -592,7 +593,18 @@ export const ACT4 = {
     // they go, slowly; Abu Yazan takes her through the gate
     film3.shot({ x: GRAVE_X - 170, y: -235, view: 1450 }, { secs: 8 });
     umAhmad.override = null;
-    for (const w of [umAhmad, abu, ...others]) g.runner.run(g.walkNpc(w, GATE_X - 120, { speedScale: 0.4 + Math.random() * 0.1 }));
+    // in single file: the nearest the gate first, each a little behind the last
+    [umAhmad, abu, ...others]
+      .sort((u, v) => u.x - v.x)
+      .forEach((w, i) =>
+        g.runner.run(
+          (function* () {
+            yield 0.35 * i;
+            yield* g.walkNpc(w, END.cemetery[0] - END.cemetery[1] + 20, { speedScale: 0.42 });
+            w.visible = false;
+          })(),
+        ),
+      );
     yield 6;
     a.alone = true;
     film3.end();
@@ -941,7 +953,7 @@ export const ACT4 = {
         a.boys = [actor(g, 'boy', X5.boys, { f: 1, scale: 0.7, o: { satchel: '#c9b78e' } }), actor(g, 'kid2', X5.boys - 40, { f: 1, scale: 0.68 })];
         for (const b of a.boys) {
           b.arms = { armN: 0.9, foreN: 2.0 }; // exercise books held to the chest
-          g.runner.run(g.walkNpc(b, X5.classroom + 40, { speedScale: 0.62 }));
+          g.runner.run(g.walkNpc(b, X5.classroom + 40 - (b === a.boys[1] ? 62 : 0), { speedScale: 0.62 }));
         }
       }
       if (a.boys && !a.saidBoys && Math.abs(p.x - a.boys[0].x) < 140) {
@@ -962,11 +974,13 @@ export const ACT4 = {
     // helpers keep their places beside him on the crossing
     if (a.helpers) {
       for (const [w, dx] of a.helpers) {
-        const want = p.x + dx * (p.f || 1);
-        if (Math.abs(w.x - want) > 14) {
+        // (the way they're crossing, not the way he happens to be looking)
+        const way = a.stretcher ? -1 : 1;
+        const want = p.x + dx * way;
+        if (Math.abs(w.x - want) > (Math.abs(p.vx) > 8 ? 14 : 30)) {
           w.goal = want;
           w.goalOpts = { speedScale: Math.min(1.2, Math.abs(p.vx) / 140 + 0.3) };
-        } else w.f = p.f;
+        } else w.f = way;
       }
     }
 
