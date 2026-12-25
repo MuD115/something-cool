@@ -4,7 +4,7 @@
 // cast = lit and shadow-casting, glow = light sources).
 
 import { rng, lerp, noise1 } from '../engine/util.js';
-import { vineLeaf, leafVeins } from './foliage.js';
+import { vineLeaf, leafVeins, drawCrown } from './foliage.js';
 import { smoothPath } from '../rigs/shapes.js';
 import { textureWall, heightWall, cloudCanvas } from '../engine/materials.js';
 import { paintRoom, interiors } from './interiors.js';
@@ -696,12 +696,7 @@ export function block(R, spec, t = 0) {
           c.save();
           c.translate(px + 9, -18);
           c.rotate(sw);
-          c.fillStyle = ['#5e7a3a', '#6e8a44', '#4e6a32'][i];
-          c.beginPath();
-          c.arc(0, -10, 12, 0, Math.PI * 2);
-          c.arc(-7, -18, 7, 0, Math.PI * 2);
-          c.arc(7, -20, 7, 0, Math.PI * 2);
-          c.fill();
+          drawCrown(c, 0, -13, 15, 15, { seed: 30 + i, leaf: 4.5, clumps: 6, thick: 1.2 });
           c.restore();
         }
       }

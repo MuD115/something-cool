@@ -8,6 +8,7 @@
 //   populate(g, [[task, x, { f, outfit, phase, scale }], …]) → walkers
 //   tickLife(g)  once a frame, from the act's update (for the danger check)
 
+import { drawCrown } from '../sets/foliage.js';
 import { clamp, lerp, smooth } from '../engine/util.js';
 import { POSES } from '../rigs/person.js';
 import { HELP_LINES, HELP_LABELS, NEIGHBOURS, NAMES, LOOKS, REMEMBER } from './life-lines.js';
@@ -487,12 +488,7 @@ const TASKS = {
         const tx = w.x + f * (46 + i * 26);
         c.fillStyle = ['#a88a5a', '#8a8a88', '#b07a4a', '#9a9a8a'][i];
         c.fillRect(tx - 9, -18, 18, 18);
-        c.fillStyle = ['#5e8a3a', '#4e7a32', '#6e9a44', '#557e36'][i];
-        c.beginPath();
-        c.arc(tx, -24, 10, 0, TAU);
-        c.arc(tx - 6, -30, 6, 0, TAU);
-        c.arc(tx + 6, -31, 6, 0, TAU);
-        c.fill();
+        drawCrown(c, tx, -29, 13, 13, { seed: 40 + i, leaf: 4.2, clumps: 6, thick: 1.2 });
       }
     },
     beats: [],

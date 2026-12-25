@@ -5,6 +5,7 @@
 // `t` is the game's clock. Layering follows the sets: R.cast for things that
 // take light and shadow, R.paint for flat shapes, R.glow for light.
 
+import { vineLeaf, leafVeins } from './foliage.js';
 const TAU = Math.PI * 2;
 const fract = (v) => v - Math.floor(v);
 
@@ -284,9 +285,12 @@ export function leaves(c, cx, cy, list, cols, t, ph = 0, amp = 0.05) {
   list.forEach(([dx, dy, r], i) => {
     const sway = Math.sin(t * 1.8 + i * 1.3 + ph) * 1.2;
     c.fillStyle = cols[i % cols.length];
-    c.beginPath();
-    c.ellipse(cx + dx + sway, cy + dy, r, r * 0.8, i, 0, TAU);
-    c.fill();
+    c.save();
+    c.translate(cx + dx + sway, cy + dy - r * 0.8);
+    c.rotate(Math.sin(i * 2.7) * 0.9);
+    vineLeaf(c, r * 1.9);
+    leafVeins(c, r * 1.9, 'rgba(24,40,12,0.3)');
+    c.restore();
   });
   c.restore();
 }

@@ -234,7 +234,7 @@ export const ACT4 = {
     yield* fadeTo(g, 0, 2);
     g.text.objective(OBJ.junction);
     g.lock(false);
-    g.runner.run(g.walkNpc(a.jerry, X5.boys + 300, { speedScale: 0.95 }));
+    g.runner.run(g.walkNpc(a.jerry, X5.boys + 130, { speedScale: 0.95 }));
     if (g.state.path === 'witness') g.runner.run(this.umSaid(g));
   },
 

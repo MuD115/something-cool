@@ -13,6 +13,7 @@
 import { lerp, clamp, rng, mixc, smooth } from '../engine/util.js';
 import * as T from '../sets/town.js';
 import { horizon, rgbOf } from '../sets/horizon.js';
+import { drawCrown } from '../sets/foliage.js';
 import { alleyImage, ageWall, windowIn, finish, spall, onceImage, blockWall, tinted } from '../sets/architecture.js';
 import { depthCast, deepScenery, figureBox } from '../engine/dof.js';
 import { DEPTH, extrudePoly, extrudeRect } from '../sets/depth.js';
@@ -591,12 +592,7 @@ function balcony(R, x, t, sheet) {
       c.save();
       c.translate(px + 9, SY - 20);
       c.rotate(A.windAt(t, px, i + 2) * 0.07);
-      c.fillStyle = i ? '#4e6a32' : '#6e8a44';
-      c.beginPath();
-      c.arc(0, -10, 12, 0, Math.PI * 2);
-      c.arc(-7, -17, 7, 0, Math.PI * 2);
-      c.arc(8, -18, 7, 0, Math.PI * 2);
-      c.fill();
+      drawCrown(c, 0, -13, 15, 15, { seed: 50 + i, leaf: 4.5, clumps: 6, thick: 1.2 });
       c.restore();
     }
   });
