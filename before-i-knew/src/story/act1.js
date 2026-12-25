@@ -1201,10 +1201,10 @@ export const ACT1 = {
     const L = g.level;
     const people = [
       g.npc('woman', X.kerb + 215, { f: -1 }),
-      g.npc('man2', X.olive + 122, { f: -1 }),
-      g.npc('woman2', X.olive + 186, { f: -1 }),
+      g.npc('man2', X.olive + 114, { f: -1 }),
+      g.npc('woman2', X.olive + 160, { f: -1 }),
       g.npc('man', X.olive + 62, { f: 1 }),
-      g.npc('man3', X.olive + 250, { f: -1 }),
+      g.npc('man3', X.olive + 206, { f: -1 }),
     ];
     // a woman sits on the kerb, her face in her hands
     people[0].override = { ...POSES.kerb, head: 0.8, armN: 1.3, foreN: 2.7, armF: 1.2, foreF: 2.6 };
@@ -1371,7 +1371,7 @@ export const ACT1 = {
       // He sits on the kerb, in the exact spot where the woman was sitting.
       const woman = g.newsPeople[0];
       woman.override = null;
-      g.runner.run(g.walkNpc(woman, X.olive + 312, { speedScale: 0.5 }));
+      g.runner.run(g.walkNpc(woman, X.olive + 250, { speedScale: 0.5 }));
       p.override = null;
       yield* g.walkPlayer(X.kerb + 215);
       p.f = 1;

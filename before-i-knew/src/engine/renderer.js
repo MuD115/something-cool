@@ -185,7 +185,10 @@ void main() {
     rim += uLC[i] * min(att * 1.6, 1.0) * k.w * edge * max(dot(nrm, ld), 0.0);
   }
 
-  vec3 col = base * light + rim * occ + emit;
+  // (the light round someone's edge is the light on their clothes and skin,
+  // not a white line drawn round them)
+  vec3 edgeCol = mix(base * 1.7 + 0.035, vec3(0.32), 0.16);
+  vec3 col = base * light + min(rim, vec3(1.6)) * edgeCol * occ + emit;
 
   // Ground fog: thickest at street level, thinning with height, drifting.
   if (uFog.x > 0.0) {
@@ -521,7 +524,7 @@ export class Renderer {
     gl.uniform1f(u.uGrain, look.grain ?? 0.05);
     gl.uniform1f(u.uExposure, look.exposure ?? 1);
     const rel = look.relief ?? 1;
-    gl.uniform4f(u.uRelief, this.fx.relief ? 0.9 * rel : 0, this.fx.relief ? 1.0 : 0, 0.22 * (look.contact ?? 1), this.fx.dirt ? (look.dirt ?? 0.35) : 0);
+    gl.uniform4f(u.uRelief, this.fx.relief ? 0.5 * rel : 0, this.fx.relief ? 1.0 : 0, 0.22 * (look.contact ?? 1), this.fx.dirt ? (look.dirt ?? 0.35) : 0);
     const fog = look.fog;
     if (fog) {
       const f = this.cam.frame(W, H, 1);

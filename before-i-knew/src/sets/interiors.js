@@ -5,6 +5,7 @@
 // (light draws fire), and at dawn almost nothing.
 
 import { rng, clamp } from '../engine/util.js';
+import { windowFrame } from './architecture.js';
 
 const TAU = Math.PI * 2;
 
@@ -193,6 +194,8 @@ export function interiors(R, open, seed, t) {
         person(c, px, floorY, o.tone, Math.sin(t * 1.3 + o.at) * 1.2, false);
         c.fillStyle = 'rgba(20,14,10,0.34)'; // (indoors, out of the sun)
         c.fillRect(x, y, w, h);
+        c.globalAlpha = 1;
+        if (o.joinery) windowFrame(c, o.rect, o.joinery);
         c.restore();
       });
       continue;
@@ -221,6 +224,13 @@ export function interiors(R, open, seed, t) {
         c.globalCompositeOperation = 'destination-out'; // (their shape, cut out of the light)
         c.globalAlpha = 0.9;
         person(c, x + w * (o.dir > 0 ? 0.3 : 0.7) + sway, floorY + (lamp ? 0 : 34), o.tone, sway * 0.4, true);
+      }
+      if (o.joinery) {
+        // the window's own bars, black against it
+        c.globalCompositeOperation = 'destination-out';
+        c.globalAlpha = 0.8;
+        c.fillRect(x + w / 2 - 2.2, y + h * 0.26, 4.4, h);
+        c.fillRect(x, y + h * 0.26 - 1.8, w, 3.6);
       }
       c.restore();
     });

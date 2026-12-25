@@ -8,6 +8,7 @@ import { smoothPath } from '../rigs/shapes.js';
 import { textureWall, heightWall, cloudCanvas } from '../engine/materials.js';
 import { paintRoom, interiors } from './interiors.js';
 import { extrudePoly, extrudeRect, holeReveal, DEPTH } from './depth.js';
+import { finish, tinted, windowIn, ageWall, services, spall, drawStreet, townBehind, blockWall } from './architecture.js';
 
 export const CONCRETE = ['#a99d89', '#9f9480', '#948874', '#ada390', '#91857a', '#a2977f'];
 
@@ -86,7 +87,7 @@ export function sky(R, stops, { sun = [0.78, 0.16], warmth = 0, clouds = 0.5, cl
 }
 
 // Distant roofline of the town, flat-topped blocks and a minaret or two.
-export function skyline(R, { depth = 0.3, y = 0, color = '#8f8578', seed = 3, haze = null, x0 = -3000, x1 = 16000, minarets = [] }) {
+export function skyline(R, { depth = 0.3, y = 0, color = '#8f8578', seed = 3, haze = null, x0 = -3000, x1 = 16000, minarets = [], behind = {} }) {
   R.layer(depth);
   const draw = (c) => {
     const r = rng(seed);
@@ -127,6 +128,8 @@ export function skyline(R, { depth = 0.3, y = 0, color = '#8f8578', seed = 3, ha
     });
   }
   R.layer(1);
+  // and nearer than that, the blocks a street or two back
+  if (behind) townBehind(R, { wall: color, haze: haze?.[0] || color, seed: seed + 5, x0, x1, ...behind });
 }
 
 // Replays a draw function on a context with its fills forced to one colour.
@@ -204,47 +207,6 @@ export function plume(R, x, y, t, { depth = 0.3, age = 1, color = [120, 105, 90]
 // spec: { x, w, floors, fh, color, seed, torn: 0…1 (corner torn away),
 //         holes: [[fx, fy, r]], balcony: [floor, side], laundry, dishes,
 //         shutters, graffiti: [text, fx, fy, size, color], sign }
-// Render texture for a façade: patched repairs, blotches and hairline
-// cracks. Drawn once per building into its own canvas, then reused.
-const WEATHER = new Map();
-function weathering(w, H, seed) {
-  const key = `${w}x${H}:${seed}`;
-  let cv = WEATHER.get(key);
-  if (cv) return cv;
-  cv = document.createElement('canvas');
-  cv.width = Math.ceil(w);
-  cv.height = Math.ceil(H);
-  const c = cv.getContext('2d');
-  const r = rng(seed * 31 + 7);
-    for (let i = 0; i < Math.round(w / 45); i++) {
-      c.fillStyle = r() < 0.5 ? 'rgba(255,248,235,0.07)' : 'rgba(70,58,44,0.07)';
-      c.fillRect(r() * w, r() * H, 20 + r() * 70, 14 + r() * 50);
-    }
-    // blotchy render texture
-    for (let i = 0; i < Math.round((w * H) / 900); i++) {
-      c.fillStyle = `rgba(${r() < 0.5 ? '255,250,240' : '60,48,36'},${0.03 + r() * 0.04})`;
-      c.beginPath();
-      c.arc(r() * w, r() * H, 2 + r() * 7, 0, Math.PI * 2);
-      c.fill();
-    }
-    // hairline cracks
-    c.strokeStyle = 'rgba(50,40,32,0.28)';
-    c.lineWidth = 0.9;
-    for (let i = 0; i < Math.max(2, Math.round(w / 140)); i++) {
-      let cx0 = r() * w;
-      let cy0 = r() * H;
-      c.beginPath();
-      c.moveTo(cx0, cy0);
-      for (let k = 0; k < 5; k++) {
-        cx0 += (r() - 0.5) * 22;
-        cy0 += 8 + r() * 16;
-        c.lineTo(cx0, cy0);
-      }
-      c.stroke();
-    }
-  WEATHER.set(key, cv);
-  return cv;
-}
 
 // ------------------------------------------------------------ façades --
 // How thick a block's outer wall is (world units): enough to read as
@@ -464,7 +426,9 @@ export function windowRect(spec, f, k) {
 }
 
 export function block(R, spec, t = 0) {
-  const { x, w, floors, color = CONCRETE[0], seed = 1 } = spec;
+  const { x, w, floors, seed = 1 } = spec;
+  const color = spec.plain ? spec.color : tinted(spec.color || CONCRETE[0], seed);
+  const style = finish(seed);
   const fh = storeyH(spec);
   const H = floors * fh;
   const top = -H;
@@ -503,14 +467,8 @@ export function block(R, spec, t = 0) {
       c.fillStyle = color;
       c.fill();
       c.clip();
-      // flats re-rendered in other colours over the years, one patch each
-      for (let i = 0; i < Math.round(w / 160); i++) {
-        c.fillStyle = r() < 0.5 ? 'rgba(255,244,225,0.10)' : 'rgba(120,96,80,0.10)';
-        const pf = Math.floor(r() * floors);
-        c.fillRect(x + r() * w * 0.8, -pf * fh - fh, w * (0.15 + r() * 0.25), fh);
-      }
       // the wall's material, over its colour
-      textureWall(c, mat, { seed: matSeed });
+      textureWall(c, mat, { seed: matSeed, alpha: mat === 'limestone' ? 0.85 : 0.5 });
       // bleached by sun at the top, dirtier towards the street
       const bleach = c.createLinearGradient(0, top, 0, 0);
       bleach.addColorStop(0, 'rgba(255,248,236,0.10)');
@@ -519,23 +477,11 @@ export function block(R, spec, t = 0) {
       c.fillStyle = bleach;
       c.fillRect(x, top, w, H);
 
-      // weathering: sun-bleached and dirty render, patched repairs, cracks
-      c.fillStyle = 'rgba(60,50,40,0.08)';
-      for (let i = 0; i < 12; i++) c.fillRect(x + r() * w, top, 2 + r() * 10, H);
-      // (the fine texture is drawn once per building and reused every frame)
-      c.drawImage(weathering(w, H, seed), x, top);
-      for (let f = 0; f <= floors; f++) {
-        const sy = -f * fh - 6;
-        c.fillStyle = 'rgba(40,32,26,0.22)';
-        c.fillRect(x, sy, w, 8);
-        c.fillStyle = 'rgba(255,246,230,0.16)';
-        c.fillRect(x, sy, w, 1.5);
-        const under = c.createLinearGradient(0, sy + 8, 0, sy + 22);
-        under.addColorStop(0, 'rgba(30,22,16,0.22)');
-        under.addColorStop(1, 'rgba(30,22,16,0)');
-        c.fillStyle = under;
-        c.fillRect(x, sy + 8, w, 14);
-      }
+      // what the years have done to it
+      ageWall(c, x, top, w, H, fh, floors, seed, style, { dado: mat !== 'limestone' && !spec.shopFront });
+
+      // splinter marks in sprays
+      for (let k = 0; k < (spec.pocks ?? 3); k++) spall(c, x + r() * w, -r() * Math.min(H, fh * 2), 10 + r() * 12, 34 + r() * 24, r);
 
       // windows (and on the ground floor, a door or two)
       const cols = windowCols(spec);
@@ -593,75 +539,37 @@ export function block(R, spec, t = 0) {
             c.fill();
             recess.push({ poly });
           } else {
-            c.fillStyle = kind < 0.55 ? '#211b17' : '#2b241f';
-            c.fillRect(wx, wy, ww, wh);
-            if (kind <= 0.55) paintRoom(c, wx, wy, ww, wh, seed * 31 + f * 17 + k * 5 + 1);
-            recess.push({ rect: [wx, wy, ww, wh], sill: true, open: kind <= 0.55, f });
-            // the depth of the wall: a lit jamb, a shadowed one, the lintel's shade
-            c.fillStyle = 'rgba(190,176,152,0.55)';
-            c.fillRect(wx, wy, 4, wh);
-            c.fillStyle = 'rgba(12,9,7,0.5)';
-            c.fillRect(wx + ww - 5, wy, 5, wh);
-            c.fillRect(wx, wy, ww, 6);
-            // a pale frame and a stone sill
-            c.strokeStyle = 'rgba(235,225,205,0.28)';
-            c.lineWidth = 2;
-            c.strokeRect(wx - 1, wy - 1, ww + 2, wh + 2);
-            c.fillStyle = 'rgba(0,0,0,0.25)';
-            c.fillRect(wx - 3, wy + wh, ww + 6, 4); // sill shadow
-            c.fillStyle = 'rgba(230,220,200,0.35)';
-            c.fillRect(wx - 5, wy + wh - 1, ww + 10, 3);
-            // rain has run down from the sill for years
-            const st = c.createLinearGradient(0, wy + wh, 0, wy + wh + 50);
-            st.addColorStop(0, 'rgba(60,50,40,0.16)');
-            st.addColorStop(1, 'rgba(60,50,40,0)');
-            c.fillStyle = st;
-            c.fillRect(wx + ww * 0.15, wy + wh + 2, ww * 0.7, 50);
-            const extra = r();
-            if (kind <= 0.55 && extra < 0.3) {
-              // a curtain still hanging, drawn half across
-              c.fillStyle = ['#7a5a48', '#5a6a6e', '#8a7a5a', '#6a4a5a'][Math.floor(r() * 4)];
-              c.globalAlpha = 0.8;
-              c.fillRect(wx + 2, wy + 2, ww * (0.3 + r() * 0.3), wh - 4);
-              c.globalAlpha = 1;
-            } else if (kind <= 0.55 && extra < 0.5) {
-              // the last of the glass, catching the sky
-              c.fillStyle = 'rgba(160,180,200,0.18)';
-              c.beginPath();
-              c.moveTo(wx, wy);
-              c.lineTo(wx + ww * 0.6, wy);
-              c.lineTo(wx, wy + wh * 0.7);
-              c.fill();
-            } else if (f === 0 && extra < 0.75) {
-              // ground-floor grille
-              c.strokeStyle = 'rgba(30,26,22,0.8)';
-              c.lineWidth = 1.5;
-              c.beginPath();
-              for (let gx = wx + 6; gx < wx + ww; gx += 8) {
-                c.moveTo(gx, wy);
-                c.lineTo(gx, wy + wh);
-              }
-              c.stroke();
-            }
-            if (kind > 0.7) {
-              // closed shutter, some slats missing
-              c.fillStyle = spec.shutter || '#7a6a55';
-              c.fillRect(wx, wy, ww, wh * (0.4 + r() * 0.6));
-              c.fillStyle = 'rgba(0,0,0,0.2)';
-              for (let s = wy + 4; s < wy + wh * 0.9; s += 6) c.fillRect(wx, s, ww, 1.5);
-            } else if (kind > 0.55) {
-              // plastic sheet over the window, sagging
-              c.fillStyle = 'rgba(180,190,200,0.35)';
-              c.beginPath();
-              c.moveTo(wx, wy);
-              c.lineTo(wx + ww, wy);
-              c.lineTo(wx + ww, wy + wh);
-              c.quadraticCurveTo(wx + ww / 2, wy + wh - 10, wx, wy + wh);
-              c.fill();
+            const how = kind <= 0.55 ? (f === 0 ? 'grille' : 'glass') : kind < 0.63 ? 'sheet' : kind < 0.68 ? 'blocks' : 'shutter';
+            const rect = [wx, wy, ww, wh];
+            const ws = seed * 31 + f * 17 + k * 5 + 1;
+            windowIn(c, rect, how, spec.shutter ? { ...style, shutter: spec.shutter } : style, ws, (cc) => paintRoom(cc, wx, wy, ww, wh, ws));
+            recess.push({ rect, sill: true, open: kind <= 0.55, f, joinery: style.joinery });
+            if (how === 'grille') {
+              // iron bars at street level, bowed out at the foot
+              c.strokeStyle = 'rgba(12,9,8,0.35)';
+              c.lineWidth = 2;
+              const bars = (o) => {
+                c.beginPath();
+                for (let gx = wx + 7; gx < wx + ww - 2; gx += 10) {
+                  c.moveTo(gx + o, wy + o);
+                  c.lineTo(gx + o, wy + wh - 14);
+                  c.quadraticCurveTo(gx + o, wy + wh - 6, gx + o + (gx - wx - ww / 2) * 0.06, wy + wh + 1);
+                }
+                for (const gy of [0.3, 0.7]) {
+                  c.moveTo(wx - 1 + o, wy + wh * gy + o);
+                  c.lineTo(wx + ww + 1 + o, wy + wh * gy + o);
+                }
+                c.stroke();
+              };
+              bars(2.5);
+              c.strokeStyle = '#3a332d';
+              c.lineWidth = 1.8;
+              bars(0);
             }
           }
         }
       }
+      if (!spec.shopFront) services(c, x, w, fh, floors, cols, seed, doorCols);
 
       // shell holes with rebar
       for (const [fx, fy, hr] of spec.holes || []) {
@@ -696,18 +604,6 @@ export function block(R, spec, t = 0) {
           c.moveTo(hx + Math.cos(a) * hr * 0.9, hy + Math.sin(a) * hr * 0.8);
           c.quadraticCurveTo(hx + Math.cos(a) * hr * 0.5, hy + Math.sin(a) * hr * 0.4 + 8, hx + Math.cos(a) * hr * 0.2, hy + Math.sin(a) * hr * 0.3 + 18);
           c.stroke();
-        }
-      }
-
-      // bullet pocks in clusters
-      c.fillStyle = 'rgba(40,32,26,0.55)';
-      for (let k = 0; k < (spec.pocks ?? 3); k++) {
-        const cx = x + r() * w;
-        const cy = top + r() * H;
-        for (let i = 0; i < 14; i++) {
-          c.beginPath();
-          c.arc(cx + (r() - 0.5) * 70, cy + (r() - 0.5) * 50, 1.5 + r() * 2, 0, Math.PI * 2);
-          c.fill();
         }
       }
 
@@ -873,75 +769,9 @@ export function shade(hex, k) {
   return `rgb(${Math.min(255, ((n >> 16) & 255) * k) | 0},${Math.min(255, ((n >> 8) & 255) * k) | 0},${Math.min(255, (n & 255) * k) | 0})`;
 }
 
-// The street itself: asphalt, a pavement kerb, dust.
-export function street(R, x0, x1, { color = '#6e6559', pave = '#8a8072' } = {}) {
-  const seen = (x) => Math.abs(x - R.cam.x) < 1500;
-  R.paint((c) => {
-    // the pavement: worn slabs with dark joints
-    c.fillStyle = pave;
-    c.fillRect(x0, -4, x1 - x0, 8);
-    const r = rng(8);
-    c.fillStyle = 'rgba(40,32,26,0.35)';
-    for (let x = x0; x < x1; x += 46 + r() * 20) if (seen(x)) c.fillRect(x, -4, 1.5, 8); // (a cheap stream: fine to run it all)
-    // the kerb stone, lit on top
-    c.fillStyle = '#9d9383';
-    c.fillRect(x0, 3, x1 - x0, 5);
-    c.fillStyle = 'rgba(255,250,235,0.18)';
-    c.fillRect(x0, 3, x1 - x0, 1.2);
-    // asphalt
-    c.fillStyle = color;
-    c.fillRect(x0, 8, x1 - x0, 500);
-    const road = c.createLinearGradient(0, 8, 0, 120);
-    road.addColorStop(0, 'rgba(0,0,0,0.18)');
-    road.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = road;
-    c.fillRect(x0, 8, x1 - x0, 112);
-  });
-  // the road's surface and the pavement slabs, with their relief (only what
-  // the camera can see)
-  const vx0 = Math.max(x0, R.cam.x - 1600);
-  const vx1 = Math.min(x1, R.cam.x + 1600);
-  if (vx1 > vx0) {
-    R.surface((c) => c.rect(vx0, 8, vx1 - vx0, 500), 'asphalt', { scale: 1.1, seed: 2 });
-    R.surface((c) => c.rect(vx0, -4, vx1 - vx0, 7), 'pavers', { scale: 0.5, seed: 1, alpha: 0.8 });
-  }
-  R.paint((c) => {
-    // patches of newer tarmac, and cracks (each strip seeded by its own x,
-    // so what's drawn doesn't depend on what's on screen)
-    for (let x = x0; x < x1; x += 60) {
-      if (!seen(x)) continue;
-      const q = rng(Math.floor(x) * 13 + 5);
-      if (q() < 0.12) {
-        c.fillStyle = 'rgba(30,28,26,0.22)';
-        c.fillRect(x, 16 + q() * 50, 50 + q() * 120, 12 + q() * 20);
-      }
-      if (q() < 0.3) {
-        c.strokeStyle = 'rgba(30,24,20,0.35)';
-        c.lineWidth = 1;
-        c.beginPath();
-        let cx = x;
-        let cy = 14 + q() * 60;
-        c.moveTo(cx, cy);
-        for (let k = 0; k < 4; k++) {
-          cx += 10 + q() * 20;
-          cy += (q() - 0.5) * 10;
-          c.lineTo(cx, cy);
-        }
-        c.stroke();
-      }
-      // grit, stones and litter along the kerb
-      for (let gx = x; gx < x + 60; gx += 11) {
-        if (q() < 0.4) {
-          c.fillStyle = `rgba(${150 + q() * 40},${140 + q() * 30},${120 + q() * 30},0.7)`;
-          c.fillRect(gx, 8 + q() * 10, 2 + q() * 3, 2);
-        }
-        if (q() < 0.02) {
-          c.fillStyle = q() < 0.5 ? 'rgba(220,215,200,0.6)' : 'rgba(80,110,140,0.5)';
-          c.fillRect(gx, 10 + q() * 30, 6 + q() * 6, 3); // a scrap of paper or plastic
-        }
-      }
-    }
-  });
+// The street itself: pavement, kerb and road (drawn in architecture.js).
+export function street(R, x0, x1, opts) {
+  drawStreet(R, x0, x1, opts);
 }
 
 // Wooden electricity poles along the street, some leaning after years of
@@ -1517,11 +1347,7 @@ export function deadOlive(R, x) {
 export function lowWall(R, x, w, h = 70, color = '#a3967f') {
   R.cast((c) => {
     extrudeRect(c, x, -h, w, h, 16, { color: hexOf(color) });
-    c.fillStyle = color;
-    c.fillRect(x, -h, w, h);
-    c.fillStyle = 'rgba(0,0,0,0.15)';
-    for (let i = 0; i < w; i += 36) c.fillRect(x + i, -h, 2, h);
-    c.fillRect(x, -h / 2, w, 2);
+    blockWall(c, x, w, h, hexOf(color));
   });
 }
 

@@ -6,6 +6,7 @@
 import { lerp, clamp, rng, noise1, mixc, smooth } from '../engine/util.js';
 import * as T from '../sets/town.js';
 import { horizon, rgbOf } from '../sets/horizon.js';
+import { alleyImage, blend, lot } from '../sets/architecture.js';
 import { depthCast, deepScenery, figureBox } from '../engine/dof.js';
 import { DEPTH, extrudePoly, extrudeRect } from '../sets/depth.js';
 import { Person, POSES } from '../rigs/person.js';
@@ -128,62 +129,29 @@ function skyStops(k) {
 // ------------------------------------------------------------ side street --
 
 // A street running away from us, into the gap between two blocks.
-function sideStreet(R, x0, x1, { minaret = false, t = 0, curtainWindow = false, mode = 'bokeh' } = {}) {
+function sideStreet(R, x0, x1, { seed = 1, minaret = false, t = 0, curtainWindow = false, mode = 'bokeh', warm = 0 } = {}) {
   const xc = (x0 + x1) / 2;
-  const vy = -70;
+  const vy = -92;
+  const w = Math.round(warm * 8) / 8;
   const fn = (c) => {
-    // road narrowing to the vanishing point
-    c.fillStyle = '#7a7064';
-    c.beginPath();
-    c.moveTo(x0, 4);
-    c.lineTo(xc - 22, vy);
-    c.lineTo(xc + 22, vy);
-    c.lineTo(x1, 4);
-    c.fill();
-    // receding façades either side
-    const side = (edge, dir, col) => {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(edge, 4);
-      c.lineTo(edge, -520);
-      c.lineTo(xc + dir * 30, vy - 150);
-      c.lineTo(xc + dir * 30, vy);
-      c.closePath();
-      c.fill();
-      c.fillStyle = 'rgba(30,24,20,0.55)';
-      for (let i = 0; i < 5; i++) {
-        const k = i / 5;
-        const wx = lerp(edge, xc + dir * 30, k + 0.08);
-        const top = lerp(-470, vy - 140, k + 0.08);
-        const bot = lerp(-60, vy - 10, k + 0.08);
-        for (let f = 0; f < 3; f++) {
-          const wy = lerp(top, bot, f / 3 + 0.08);
-          c.fillRect(wx - 6 * (1 - k), wy, 12 * (1 - k) + 2, 26 * (1 - k) + 3);
-        }
-      }
-    };
-    side(x0, -1, '#9d917d');
-    side(x1, 1, '#8c806e');
-    if (minaret) T.minaret(c, xc + 8, vy + 10, 0.55, '#8a7e6c');
+    if (minaret) T.minaret(c, xc + 6, vy + 4, 0.5, '#b3a48a');
+    alleyImage(c, x0, x1, { seed, vy, lit: blend('#d3bf9c', '#e0b27e', w), shade: blend('#8f8576', '#857468', w), ground: blend('#a8987e', '#a88c6c', w), haze: blend('#e2d6bf', '#f0cfa0', w), end: curtainWindow ? 'house' : 'open', wash: !minaret });
     if (curtainWindow) {
-      // a window across the far street, a curtain lifting in it
-      c.fillStyle = '#b4a893';
-      c.fillRect(xc - 70, vy - 170, 140, 170);
-      c.fillStyle = '#231d19';
-      c.fillRect(xc - 25, vy - 130, 50, 44);
-      c.fillStyle = '#c9c0b0';
+      // a window at the far end, a curtain lifting in it
       const lift = 0.5 + 0.5 * Math.sin(t * 2.1);
+      c.fillStyle = '#4a3f36';
+      c.fillRect(xc - 7, vy - 26, 14, 13);
+      c.fillStyle = '#efe6d4';
       c.beginPath();
-      c.moveTo(xc - 25, vy - 130);
-      c.lineTo(xc + 5, vy - 130);
-      c.quadraticCurveTo(xc + 5 + lift * 10, vy - 105, xc - 5 + lift * 18, vy - 86);
-      c.lineTo(xc - 25, vy - 86);
+      c.moveTo(xc - 7, vy - 26);
+      c.lineTo(xc + 2, vy - 26);
+      c.quadraticCurveTo(xc + 2 + lift * 4, vy - 18, xc - 1 + lift * 6, vy - 13);
+      c.lineTo(xc - 7, vy - 13);
       c.fill();
     }
   };
-  deepScenery(R, fn, [x0, -520, x1, 4], xc, vy, x1 - x0, mode);
+  deepScenery(R, fn, [x0, -720, x1, 8], xc, vy, x1 - x0, mode);
 }
-
 
 // ------------------------------------------------------- shop and olive --
 
@@ -359,7 +327,7 @@ export function drawStreet(R, g) {
 
   {
     const sk = clamp(a.sunK || 0);
-    T.sky(R, skyStops(a.sunK), { sun: [lerp(0.78, 0.86, sk), lerp(0.16, 0.42, sk * sk * (3 - 2 * sk))], warmth: sk });
+    T.sky(R, skyStops(a.sunK), { sun: [lerp(0.2, 0.12, sk), lerp(0.1, 0.4, sk * sk * (3 - 2 * sk))], warmth: sk });
   }
   const stops = skyStops(a.sunK);
   horizon(R, {
@@ -376,7 +344,7 @@ export function drawStreet(R, g) {
   // the barrel bomb's dust, a district away: behind the nearer rooftops
   if (a.plumeAt) T.plume(R, a.plumeX, 60, t, { depth: 0.3, age: (g.time - a.plumeAt) / 9, height: 520, width: 150, alpha: 0.8, color: [140, 120, 98] });
   if (a.fil) T.plume(R, a.fil.x, 60, t, { depth: 0.3, age: (g.time - a.fil.t) / 9, height: 420, width: 110, alpha: 0.7 });
-  T.skyline(R, { depth: 0.32, y: 40, color: '#8f8474', seed: 9, haze: ['#cfc4b2', 0.18], minarets: [1500] });
+  T.skyline(R, { depth: 0.32, y: 40, color: '#8f8474', seed: 9, haze: ['#cfc4b2', 0.18], minarets: [1500], behind: { wall: '#9f8767', haze: '#bdbdb8', far: 0.34 } });
 
   // the jet: low, fast, gone before you find it. A thin vapour trail and a
   // shimmer of hot exhaust behind it.
@@ -426,15 +394,10 @@ export function drawStreet(R, g) {
       c.fill();
     }
   }, 0, 0, 0, 1);
-  if (near(1450, 1800)) {
-    R.paint((c) => {
-      c.fillStyle = '#9a8e7a';
-      c.fillRect(1450, -60, 350, 64); // rubble in the gap, far off
-    });
-  }
-  if (near(2890, 3320)) sideStreet(R, 2890, 3320, { minaret: true, t, mode: dof });
-  if (near(4930, 5330)) sideStreet(R, 4930, 5330, { curtainWindow: true, t, mode: dof });
-  if (near(9880, 10160)) sideStreet(R, 9880, 10160, { t, mode: dof });
+  if (near(1450, 1800)) lot(R, 1450, 1800, { seed: 4 });
+  if (near(2890, 3320)) sideStreet(R, 2890, 3320, { seed: 3, minaret: true, t, mode: dof, warm: a.sunK });
+  if (near(4930, 5330)) sideStreet(R, 4930, 5330, { seed: 5, curtainWindow: true, t, mode: dof, warm: a.sunK });
+  if (near(9880, 10160)) sideStreet(R, 9880, 10160, { seed: 8, t, mode: dof, warm: a.sunK });
 
   T.street(R, -500, 10800);
   T.cables(R, cx);

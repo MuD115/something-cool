@@ -14,6 +14,7 @@
 
 import { clamp, lerp, smooth, rng, mixc, hex, TAU } from '../engine/util.js';
 import * as T from './town.js';
+import { alleyImage } from './architecture.js';
 import { deepScenery } from '../engine/dof.js';
 import { horizon, rgbOf } from './horizon.js';
 import { extrudePoly, extrudeRect } from './depth.js';
@@ -153,40 +154,11 @@ function cornerSky(R, k, t) {
 function northStreet(R, k, t, mode) {
   const [x0, x1] = GAP;
   const xc = (x0 + x1) / 2;
-  const vy = -70;
+  const vy = -92;
   const fn = (c) => {
-    c.fillStyle = mh('#7a7064', '#5a5058', k * 0.5);
-    c.beginPath();
-    c.moveTo(x0, 4);
-    c.lineTo(xc - 22, vy);
-    c.lineTo(xc + 22, vy);
-    c.lineTo(x1, 4);
-    c.fill();
-    const side = (edge, dir, col) => {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(edge, 4);
-      c.lineTo(edge, -520);
-      c.lineTo(xc + dir * 30, vy - 150);
-      c.lineTo(xc + dir * 30, vy);
-      c.closePath();
-      c.fill();
-      c.fillStyle = 'rgba(30,24,20,0.55)';
-      for (let i = 0; i < 5; i++) {
-        const q = i / 5;
-        const wx = lerp(edge, xc + dir * 30, q + 0.08);
-        const top = lerp(-470, vy - 140, q + 0.08);
-        const bot = lerp(-60, vy - 10, q + 0.08);
-        for (let f = 0; f < 3; f++) {
-          const wy = lerp(top, bot, f / 3 + 0.08);
-          c.fillRect(wx - 6 * (1 - q), wy, 12 * (1 - q) + 2, 26 * (1 - q) + 3);
-        }
-      }
-    };
-    // the left-hand wall faces the sun (it is the sunny side); the right is in shade
-    side(x0, -1, mh('#b3a58c', '#a58f84', k));
-    side(x1, 1, mh('#8a7e6e', '#6e6270', k));
-    T.minaret(c, xc + 10, vy + 8, 0.5, mh('#948672', '#7a6a72', k));
+    const w = Math.round(k * 8) / 8; // (redrawn a few times as the sun goes down, not every frame)
+    T.minaret(c, xc + 8, vy + 4, 0.5, mh('#b09c7e', '#8c7678', k));
+    alleyImage(c, x0, x1, { seed: 12, vy, sunSide: -1, lit: mh('#cdb48c', '#c98f64', w), shade: mh('#8d8070', '#6a5c66', w), ground: mh('#a08c70', '#8a6a5a', w), haze: mh('#e8d3ac', '#f0b27a', w) });
     // the glow of the low sun down the middle of the road
     const gl = c.createLinearGradient(0, vy, 0, 4);
     gl.addColorStop(0, `rgba(255,200,130,${0.28 + 0.2 * k})`);
@@ -199,7 +171,7 @@ function northStreet(R, k, t, mode) {
     c.lineTo(x1 - 60, 4);
     c.fill();
   };
-  deepScenery(R, fn, [x0, -520, x1, 4], xc, vy, x1 - x0, mode);
+  deepScenery(R, fn, [x0, -720, x1, 8], xc, vy, x1 - x0, mode);
   void t;
 }
 
@@ -612,9 +584,9 @@ export function drawCorner(R, g, { k = 0, t = g.time } = {}) {
   cornerSky(R, k, t);
   const col = (f) => mixc(f[0], f[1], k);
   horizon(R, { haze: rgbOf(mh('#efd5a8', '#f2a55e', k)), shade: mixc([128, 118, 106], [92, 80, 90], k), cloud: mixc([255, 244, 228], [255, 206, 170], k), span: 3600, seed: 6, t, lite: g.settings?.get?.('quality') === 'low' });
+  T.plume(R, 300, 60, t, { depth: 0.18, age: 1, height: 360, width: 60, alpha: 0.4, color: col([[110, 100, 92], [90, 76, 80]]) });
   // the far town: hazed ridge and roofs, and the old minaret
   T.skyline(R, { depth: 0.3, y: 40, color: mh('#a2937d', '#6a5a62', k), seed: 9, haze: [mh('#e6c7a0', '#e2976a', k), 0.2 + 0.1 * k], x0: -2000, x1: 2200, minarets: [-120, 480] });
-  T.plume(R, 300, 60, t, { depth: 0.18, age: 1, height: 360, width: 60, alpha: 0.4, color: col([[110, 100, 92], [90, 76, 80]]) });
 
   // the far side of the street
   for (const b of BLOCKS) if (near(b.x, b.x + b.w)) T.block(R, b, t);

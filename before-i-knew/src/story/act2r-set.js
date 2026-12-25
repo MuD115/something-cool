@@ -13,6 +13,7 @@
 import { lerp, clamp, rng, mixc, smooth } from '../engine/util.js';
 import * as T from '../sets/town.js';
 import { horizon, rgbOf } from '../sets/horizon.js';
+import { alleyImage } from '../sets/architecture.js';
 import { depthCast, deepScenery, figureBox } from '../engine/dof.js';
 import { DEPTH, extrudePoly, extrudeRect } from '../sets/depth.js';
 import * as A from '../sets/ambient.js';
@@ -148,36 +149,8 @@ function laneGap(R, x0, x1, { watch = 0, t = 0, seed = 1 } = {}) {
     c.lineTo(bx + 72, vy - 198);
     c.quadraticCurveTo(bx + 62, vy - 202 + Math.sin(t * 3 + 1) * 2, bx + 52, vy - 200);
     c.fill();
-    // road narrowing to the hill
-    c.fillStyle = '#7a6a5c';
-    c.beginPath();
-    c.moveTo(x0, 4);
-    c.lineTo(xc - 18, vy + 6);
-    c.lineTo(xc + 18, vy + 6);
-    c.lineTo(x1, 4);
-    c.fill();
-    // receding walls either side, their inner faces in shade
-    const side = (edge, dir, col) => {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(edge, 4);
-      c.lineTo(edge, -560);
-      c.lineTo(xc + dir * 60, vy - 220);
-      c.lineTo(xc + dir * 60, vy + 6);
-      c.closePath();
-      c.fill();
-      c.fillStyle = 'rgba(24,18,16,0.5)';
-      for (let i = 0; i < 4; i++) {
-        const k = i / 4 + 0.1;
-        const wx = lerp(edge, xc + dir * 60, k);
-        for (let f = 0; f < 3; f++) {
-          const wy = lerp(lerp(-500, vy - 200, k), lerp(-70, vy - 10, k), f / 3 + 0.1);
-          c.fillRect(wx - 6 * (1 - k), wy, 12 * (1 - k) + 2, 24 * (1 - k) + 3);
-        }
-      }
-    };
-    side(x0, -1, '#6f6358');
-    side(x1, 1, '#83766a');
+    // the walls either side, going back towards it
+    alleyImage(c, x0, x1, { seed: seed + 2, vy, lit: '#c4936a', shade: '#75645c', ground: '#9a7d62', haze: '#e0a880', hole: '#2a201d' });
     // the window glint: a scope catching the sun
     c.bx = bx;
   });
@@ -762,48 +735,16 @@ function schoolStreet(R, g, t) {
   const vy = -86;
   const at = (k) => ({ s: 1 / (1 + 3.4 * k), x: xc, y: lerp(4, vy, 1 - 1 / (1 + 3.4 * k)) });
   const road = (c) => {
-    // far end: the checkpoint in the last of the light
-    c.fillStyle = '#5a5058';
-    c.fillRect(x0 + 60, vy - 140, x1 - x0 - 120, 150);
-    // road, long and flat
-    c.fillStyle = '#6f6356';
-    c.beginPath();
-    c.moveTo(x0, 4);
-    c.lineTo(xc - 26, vy);
-    c.lineTo(xc + 26, vy);
-    c.lineTo(x1, 4);
-    c.fill();
+    alleyImage(c, x0, x1, { seed: 21, vy, height: 560, lit: '#c08f66', shade: '#6f5d5a', ground: '#8f745c', haze: '#d9a37c', hole: '#2a201d', wash: false });
     // the centre line, still there
-    c.strokeStyle = 'rgba(210,200,170,0.35)';
+    c.strokeStyle = 'rgba(230,214,178,0.4)';
     c.lineWidth = 2;
     c.setLineDash([14, 18]);
     c.beginPath();
     c.moveTo(xc, 4);
-    c.lineTo(xc, vy);
+    c.lineTo(xc, vy + 14);
     c.stroke();
     c.setLineDash([]);
-    // receding façades
-    const side = (edge, dir, col) => {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(edge, 4);
-      c.lineTo(edge, -560);
-      c.lineTo(xc + dir * 34, vy - 150);
-      c.lineTo(xc + dir * 34, vy);
-      c.closePath();
-      c.fill();
-      c.fillStyle = 'rgba(22,18,16,0.55)';
-      for (let i = 0; i < 6; i++) {
-        const k = i / 6 + 0.06;
-        const wx = lerp(edge, xc + dir * 34, k);
-        for (let f = 0; f < 3; f++) {
-          const wy = lerp(lerp(-500, vy - 140, k), lerp(-70, vy - 10, k), f / 3 + 0.1);
-          c.fillRect(wx - 6 * (1 - k), wy, 12 * (1 - k) + 2, 22 * (1 - k) + 3);
-        }
-      }
-    };
-    side(x0, -1, '#7d7064');
-    side(x1, 1, '#6c6158');
     // the checkpoint: sandbags, concrete blocks, a flag, a watchtower, a soldier
     const e = at(1);
     c.save();
@@ -846,7 +787,7 @@ function schoolStreet(R, g, t) {
     c.restore();
     void e;
   };
-  deepScenery(R, road, [x0, vy - 160, x1, 4], xc, vy, x1 - x0, g.settings.get('dof') || 'bokeh');
+  deepScenery(R, road, [x0, -640, x1, 8], xc, vy, x1 - x0, g.settings.get('dof') || 'bokeh');
   // Ahmad, halfway, under the blanket Um Said put over him: a dark shape
   // at a distance, and nothing more.
   const m = at(0.3);
@@ -925,7 +866,7 @@ export function drawStreet(R, g) {
     lite: g.settings.get('quality') === 'low',
   });
   T.plume(R, 1600, 60, t, { depth: 0.18, age: 1, height: 360, width: 60, alpha: 0.4, color: [80, 74, 78] });
-  T.skyline(R, { depth: 0.32, y: 40, color: mixc([143, 132, 116], [96, 84, 96], k).map(Math.round).reduce((s, v) => s + v.toString(16).padStart(2, '0'), '#'), seed: 19, haze: ['#cfae96', 0.18] });
+  T.skyline(R, { depth: 0.32, y: 40, color: mixc([143, 132, 116], [96, 84, 96], k).map(Math.round).reduce((s, v) => s + v.toString(16).padStart(2, '0'), '#'), seed: 19, haze: ['#cfae96', 0.18], behind: { far: 0.3 } });
 
   // swifts, screaming in loose parties over the rooftops
   if (a.swiftsAt && t - a.swiftsAt < 6) {
