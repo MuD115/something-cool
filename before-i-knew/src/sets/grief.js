@@ -14,6 +14,7 @@
 
 import { clamp, lerp, smooth, rng, mixc, hex, TAU } from '../engine/util.js';
 import * as T from './town.js';
+import { canopy } from './foliage.js';
 import { alleyImage } from './architecture.js';
 import { deepScenery } from '../engine/dof.js';
 import { horizon, rgbOf } from './horizon.js';
@@ -1397,29 +1398,9 @@ function orangeTree(seed) {
     c.moveTo(0, -140);
     c.lineTo(30, -196);
     c.stroke();
-    const greens = ['#3a6a26', '#4a7e30', '#5e9438', '#2e5a22'];
+    canopy(c, 0, -228, 118, 82, { seed: seed + 40, leaf: 7.5, clumps: 14 });
     const clumps = [];
-    for (let i = 0; i < 34; i++) {
-      const a = rg() * TAU;
-      const rr = Math.sqrt(rg());
-      clumps.push([Math.cos(a) * 106 * rr, -228 + Math.sin(a) * 66 * rr, 24 + rg() * 20]);
-    }
-    for (const [x, y, r] of clumps) {
-      c.fillStyle = shadeHex(greens[Math.floor(rg() * 4)], 0.6);
-      c.beginPath();
-      c.arc(x + 3, y + 6, r, 0, TAU);
-      c.fill();
-    }
-    for (const [x, y, r] of clumps) {
-      c.fillStyle = greens[Math.floor(rg() * 4)];
-      c.beginPath();
-      c.arc(x, y, r * 0.88, 0, TAU);
-      c.fill();
-      c.fillStyle = 'rgba(214,238,130,0.3)';
-      c.beginPath();
-      c.arc(x - r * 0.25, y - r * 0.3, r * 0.5, 0, TAU);
-      c.fill();
-    }
+    for (let i = 0; i < 24; i++) clumps.push([(rg() - 0.5) * 170, -228 + (rg() - 0.3) * 100, 20]);
     for (let i = 0; i < 9; i++) {
       const [x, y] = clumps[Math.floor(rg() * clumps.length)];
       c.fillStyle = '#f08a1c';

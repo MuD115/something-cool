@@ -4,6 +4,7 @@
 // cast = lit and shadow-casting, glow = light sources).
 
 import { rng, lerp, noise1 } from '../engine/util.js';
+import { vineLeaf, leafVeins } from './foliage.js';
 import { smoothPath } from '../rigs/shapes.js';
 import { textureWall, heightWall, cloudCanvas } from '../engine/materials.js';
 import { paintRoom, interiors } from './interiors.js';
@@ -963,69 +964,124 @@ export function motes(R, camX, t, strength = 1) {
 
 // A heap of broken slabs. Returns nothing; collision is added separately.
 export function rubble(R, x, w, h, { seed = 5, color = '#a89b86', rebar = true, cast = true } = {}) {
-  const draw = (c) => {
-    const r = rng(seed);
-    c.fillStyle = color;
-    c.beginPath();
-    const pts = [[x - 10, 2]];
-    const n = 9;
-    for (let i = 1; i < n; i++) {
-      const k = i / n;
-      pts.push([x + k * w + (r() - 0.5) * 16, -h * Math.sin(k * Math.PI) * (0.75 + r() * 0.35)]);
-    }
-    pts.push([x + w + 10, 2]);
-    // the heap goes back as far as it goes across, near enough
-    extrudePoly(c, pts, 14, { color: hexOf(color) });
-    c.fillStyle = color;
-    c.beginPath();
-    c.moveTo(...pts[0]);
-    for (const p of pts.slice(1)) c.lineTo(...p);
-    c.closePath();
-    c.fill();
-    // slab edges and chunks
-    for (let i = 0; i < 7; i++) {
-      const sx = x + r() * w;
-      const sy = -r() * h * 0.8;
-      c.save();
-      c.translate(sx, sy);
-      c.rotate((r() - 0.5) * 1.2);
-      const cc = shade(color.startsWith('#') ? color : '#a89b86', 0.75 + r() * 0.35);
-      const cw = 40 + r() * 30;
-      const cx0 = -20 - r() * 20;
-      const ch = 10 + r() * 6;
-      extrudeRect(c, cx0, -6, cw, ch, 8, { top: 'rgba(255,248,235,0.22)', side: 'rgba(0,0,0,0.35)' });
-      c.fillStyle = cc;
-      c.fillRect(cx0, -6, cw, ch);
-      c.restore();
-    }
-    if (rebar) {
-      c.strokeStyle = '#4a3b2e';
-      c.lineWidth = 2;
-      for (let i = 0; i < 5; i++) {
-        const rx = x + r() * w;
-        const ry = -h * (0.4 + r() * 0.5);
+  const col = hexOf(color);
+  const cv = heapImage(w, h, seed, col, rebar);
+  const draw = (c) => c.drawImage(cv, x - 40, -h * 1.12 - 70, w + 80, h * 1.12 + 78);
+  if (cast) R.cast(draw);
+  else R.paint(draw);
+}
+// A heap, drawn once: the mass of it in shade, then slabs, blocks and
+// broken tile thrown over it from the back to the front, every piece with a
+// lit top edge, a shadow under it and dust in its hollows.
+const HEAPS = new Map();
+function heapImage(w, h, seed, color, rebar) {
+  const key = `${w}|${h}|${seed}|${color}|${rebar}`;
+  let cv = HEAPS.get(key);
+  if (cv) return cv;
+  const k = Math.min(1.3, 2000 / (w + 80));
+  cv = document.createElement('canvas');
+  cv.width = Math.ceil((w + 80) * k);
+  cv.height = Math.ceil((h * 1.12 + 78) * k);
+  const c = cv.getContext('2d');
+  c.setTransform(k, 0, 0, k, 40 * k, (h * 1.12 + 70) * k);
+  const r = rng(seed);
+  const pts = [[-10, 3]];
+  for (let i = 1; i < 9; i++) {
+    const u = i / 9;
+    pts.push([u * w + (r() - 0.5) * 16, -h * Math.sin(u * Math.PI) * (0.75 + r() * 0.35)]);
+  }
+  pts.push([w + 10, 3]);
+  const topAt = (px) => {
+    for (let i = 0; i < pts.length - 1; i++) if (px >= pts[i][0] && px <= pts[i + 1][0]) return lerp(pts[i][1], pts[i + 1][1], (px - pts[i][0]) / (pts[i + 1][0] - pts[i][0] || 1));
+    return 0;
+  };
+  // rebar behind, so the pieces sit in front of it
+  const bars = (n, a) => {
+    c.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const rx = w * (0.12 + r() * 0.76);
+      const ry = topAt(rx) * (0.7 + r() * 0.25);
+      const bx = (r() - 0.5) * 50;
+      const up = 26 + r() * 34;
+      const kx = (r() - 0.5) * 34;
+      for (const [o, st, lw] of [[1.2, 'rgba(20,12,8,0.45)', 2.6], [0, a, 2.1], [-0.6, 'rgba(214,150,104,0.4)', 0.7]]) {
+        c.strokeStyle = st;
+        c.lineWidth = lw;
         c.beginPath();
-        c.moveTo(rx, ry);
-        c.quadraticCurveTo(rx + (r() - 0.5) * 30, ry - 20, rx + (r() - 0.5) * 50, ry - 30 - r() * 30);
+        c.moveTo(rx + o, ry);
+        c.quadraticCurveTo(rx + kx + o, ry - up * 0.6, rx + bx + o, ry - up);
         c.stroke();
       }
     }
   };
-  if (cast) R.cast(draw);
-  else R.paint(draw);
-  // the broken concrete's grain and relief over the whole heap
-  const q = rng(seed);
-  const pts = [[x - 10, 2]];
-  for (let i = 1; i < 9; i++) {
-    const k = i / 9;
-    pts.push([x + k * w + (q() - 0.5) * 16, -h * Math.sin(k * Math.PI) * (0.75 + q() * 0.35)]);
+  if (rebar) bars(5, '#5a4030');
+  extrudePoly(c, pts, 12, { color });
+  c.beginPath();
+  c.moveTo(...pts[0]);
+  for (const p of pts.slice(1)) c.lineTo(...p);
+  c.closePath();
+  const g = c.createLinearGradient(0, -h, 0, 2);
+  g.addColorStop(0, shade(color, 0.92));
+  g.addColorStop(1, shade(color, 0.58));
+  c.fillStyle = g;
+  c.fill();
+  // the pieces
+  const n = Math.round((w * h) / 210 + w / 9);
+  const bits = [];
+  for (let i = 0; i < n; i++) {
+    const px = r() * w;
+    const top = topAt(px);
+    bits.push([px, top * Math.pow(r(), 0.8), r(), r(), r(), r()]);
   }
-  pts.push([x + w + 10, 2]);
-  R.surface((c) => {
-    c.moveTo(...pts[0]);
-    for (const p of pts.slice(1)) c.lineTo(...p);
+  bits.sort((a, b) => a[1] - b[1]);
+  for (const [px, py, a, b, d, e] of bits) {
+    const big = a * a;
+    const near = 0.7 + 0.5 * (1 + py / (h + 1));
+    const cw = (6 + big * a * Math.min(96, w * 0.3)) * near;
+    const ch = (4 + b * 6 + big * 7) * near;
+    const kind = d;
+    const t = 0.7 + e * 0.24 + 0.14 * Math.min(1, -py / (h + 1)); // (paler where the sun gets at it)
+    c.save();
+    c.translate(px, Math.min(py, -ch * 0.4));
+    c.rotate((b - 0.5) * (big > 0.4 ? 0.9 : 1.6));
+    c.fillStyle = 'rgba(18,12,8,0.3)';
+    c.beginPath();
+    c.ellipse(2, ch * 0.55, cw * 0.56, ch * 0.42, 0, 0, Math.PI * 2);
+    c.fill();
+    const face = kind < 0.05 ? '#93705a' : kind < 0.065 ? '#7f8f92' : null; // brick, a bathroom tile
+    const poly = [[-cw / 2, -ch / 2 + e * 2], [cw / 2 - b * 4, -ch / 2], [cw / 2, ch / 2 - a * 3], [cw * 0.1, ch / 2 + 1], [-cw / 2 + e * 5, ch / 2]];
+    extrudePoly(c, poly, 5 * near, { color: face || color, topK: 1.18 * t, sideK: 0.5 * t });
+    c.fillStyle = shade(face || color, t);
+    c.beginPath();
+    poly.forEach((p, i) => (i ? c.lineTo(...p) : c.moveTo(...p)));
     c.closePath();
-  }, 'concrete', { scale: 0.8, seed: 3, alpha: 0.9 });
+    c.fill();
+    c.strokeStyle = 'rgba(255,248,230,0.26)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(...poly[0]);
+    c.lineTo(...poly[1]);
+    c.stroke();
+    if (cw > 34 && kind > 0.72) {
+      // a block's hollow cores, or the ends of the mesh in a slab
+      c.fillStyle = 'rgba(24,16,12,0.5)';
+      for (let i = 0; i < 3; i++) c.fillRect(-cw * 0.36 + i * cw * 0.26, -ch * 0.18, cw * 0.15, ch * 0.42);
+    }
+    c.restore();
+  }
+  if (rebar) bars(3, '#4a3426');
+  // dust over everything, thicker low down
+  c.globalCompositeOperation = 'source-atop';
+  const dg = c.createLinearGradient(0, -h, 0, 4);
+  dg.addColorStop(0, 'rgba(255,246,224,0.07)');
+  dg.addColorStop(0.7, 'rgba(0,0,0,0)');
+  dg.addColorStop(1, 'rgba(24,16,12,0.3)');
+  c.fillStyle = dg;
+  c.fillRect(-40, -h * 1.12 - 70, w + 80, h * 1.12 + 78);
+  c.globalCompositeOperation = 'source-over';
+  if (HEAPS.size > 40) HEAPS.clear();
+  HEAPS.set(key, cv);
+  return cv;
 }
 
 // The sniper curtain: sheets and blankets on a wire across the gap. The
@@ -1190,9 +1246,13 @@ export function vine(R, x, t, { wallH = 110, lush = 1, ripe = false } = {}) {
       const ly = -k * (wallH + 60) - 10 + (r() - 0.5) * 30;
       const sway = Math.sin(t * 1.4 + i) * 1.5;
       c.fillStyle = r() < 0.5 ? '#5f7a3a' : '#6d8a44';
-      c.beginPath();
-      c.ellipse(lx + sway, ly, 11, 9, r() * 3, 0, Math.PI * 2);
-      c.fill();
+      const rot = (r() - 0.5) * 2.4;
+      c.save();
+      c.translate(lx + sway, ly - 8);
+      c.rotate(rot);
+      vineLeaf(c, 21);
+      leafVeins(c, 21, 'rgba(24,40,12,0.3)');
+      c.restore();
     }
     // small bunches of grapes
     for (let b = 0; b < 3; b++) {

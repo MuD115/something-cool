@@ -14,6 +14,7 @@
 // Visions are warm, a touch over-saturated, with the bloom up and a faint
 // soft vignette; g.a.dreamK (0..1) pushes that further.
 
+import { canopy, vineLeaf, leafVeins, drawCrown } from './foliage.js';
 import { lerp, clamp, rng, smooth, mixc, hex, noise1 } from '../engine/util.js';
 import { extrudePoly, extrudeRect } from './depth.js';
 import { textureWall } from '../engine/materials.js';
@@ -1061,8 +1062,8 @@ function vineRow(cfg, dead) {
       c.lineTo(P, wy);
       c.stroke();
     }
-    const greens = dead ? ['#8a6a2a', '#6e5222', '#a07c34', '#5a4220', '#7a5a28'] : ['#4a7a28', '#5f9230', '#74a83c', '#3a6a26', '#88b448'];
-    const lite = dead ? '#c19a4a' : '#b4d460';
+    const greens = dead ? ['#8a6a2a', '#6e5222', '#a07c34', '#5a4220', '#7a5a28'] : ['#4a6f2c', '#5b8234', '#6d933f', '#3b5f29', '#7f9f49'];
+    const lite = dead ? '#c19a4a' : '#b3c56a';
     const grapeC = dead ? ['#34201a', '#2a1812', '#44281c'] : ['#4a1f56', '#5e2a6c', '#391a46', '#6a3478'];
     // the plants, one between each pair of posts
     for (let i = 0; i < 10; i++) {
@@ -1096,10 +1097,8 @@ function vineRow(cfg, dead) {
           c.translate(lx, ly);
           c.rotate(ang);
           if (pass === 0) {
-            c.fillStyle = shadeHex(greens[gi], 0.62);
-            c.beginPath();
-            c.ellipse(0, 0, sz * 1.05, sz * 0.8, 0, 0, TAU);
-            c.fill();
+            c.fillStyle = shadeHex(greens[gi], 0.55);
+            vineLeaf(c, sz * 2);
           } else if (dead) {
             // curled: a narrow crescent, the edge rolled in
             c.fillStyle = greens[gi];
@@ -1112,30 +1111,24 @@ function vineRow(cfg, dead) {
             c.arc(0, sz * 0.2, sz * 0.7, Math.PI * 1.15, Math.PI * 1.85);
             c.stroke();
           } else {
-            c.fillStyle = greens[gi];
-            c.beginPath();
-            c.ellipse(0, 0, sz * 0.95, sz * 0.74, 0, 0, TAU);
-            c.fill();
-            if (rc() < 0.4) {
+            // lit high up and on the sunny side, dark down among the bunches
+            const up = -ly / h;
+            c.fillStyle = 'rgba(20,34,12,0.3)';
+            c.save();
+            c.rotate(-ang);
+            c.translate(2, 3);
+            c.rotate(ang);
+            vineLeaf(c, sz * 1.9);
+            c.restore();
+            c.fillStyle = shadeHex(greens[gi], 0.62 + up * 0.45);
+            vineLeaf(c, sz * 1.9);
+            if (rc() < up * 0.55) {
               c.fillStyle = lite;
-              c.globalAlpha = 0.5;
-              c.beginPath();
-              c.ellipse(-sz * 0.2, -sz * 0.2, sz * 0.55, sz * 0.3, 0, 0, TAU);
-              c.fill();
+              c.globalAlpha = 0.4;
+              vineLeaf(c, sz * 1.5);
               c.globalAlpha = 1;
             }
-            if (near || h > 150) {
-              c.strokeStyle = 'rgba(30,60,16,0.35)';
-              c.lineWidth = 0.9;
-              c.beginPath();
-              c.moveTo(-sz * 0.9, 0);
-              c.lineTo(sz * 0.9, 0);
-              c.moveTo(0, 0);
-              c.lineTo(sz * 0.4, -sz * 0.5);
-              c.moveTo(0, 0);
-              c.lineTo(sz * 0.4, sz * 0.5);
-              c.stroke();
-            }
+            if (near || h > 150) leafVeins(c, sz * 1.9, 'rgba(26,44,14,0.4)');
           }
           c.restore();
         }
@@ -1785,18 +1778,17 @@ export function drawOrchard(R, g, { wither = 0, t = g.time } = {}) {
       for (let x = Math.floor((cxf - 1100) / sp) * sp; x < cxf + 1100; x += sp) {
         const q = rng(Math.floor(x / sp) + 9500);
         const bx = x + q() * 500;
-        const cols = shr > 0.5 ? ['#8a6a2a', '#6e5222', '#5a4220'] : ['#2f5a1e', '#3c6e24', '#4a8228'];
+        const cols = shr > 0.5 ? ['#8a6a2a', '#6e5222', '#5a4220'] : ['#26401c', '#304f22', '#3b5e28'];
         // a cluster of big leaves hanging from above the frame
         for (let i = 0; i < 9; i++) {
           const lx = bx + (q() - 0.5) * 120;
-          const ly = -250 - q() * 90;
+          const ly = -455 - q() * 40;
           c.save();
           c.translate(lx, ly);
-          c.rotate((q() - 0.5) * 1.4 + Math.sin(t * 0.8 + i) * 0.03);
+          c.rotate((q() - 0.5) * 1.9 + Math.sin(t * 0.8 + i) * 0.03);
           c.fillStyle = cols[i % 3];
-          c.beginPath();
-          c.ellipse(0, 40, 24, shr > 0.5 ? 20 : 44, 0, 0, TAU);
-          c.fill();
+          vineLeaf(c, shr > 0.5 ? 52 : 84);
+          leafVeins(c, shr > 0.5 ? 52 : 84, 'rgba(12,24,8,0.35)');
           c.restore();
         }
       }
@@ -2740,30 +2732,10 @@ function treeCanvas(seed) {
     c.fillRect(-11, -48, 22, 48);
     c.fillStyle = 'rgba(0,0,0,0.1)';
     c.fillRect(2, -48, 9, 48);
-    // the canopy: layered clumps, the lit tops warm
-    const greens = ['#3a6a26', '#4a7e30', '#5e9438', '#2e5a22'];
+    // the canopy, clump by clump
+    canopy(c, 0, -270, 142, 100, { seed: seed + 20, leaf: 8, clumps: 15, dark: '#1f3d1e', mid: '#47742f', lit: '#a3bd5c' });
     const clumps = [];
-    for (let i = 0; i < 38; i++) {
-      const a = rg() * TAU;
-      const rr = Math.sqrt(rg());
-      clumps.push([Math.cos(a) * 128 * rr, -270 + Math.sin(a) * 84 * rr, 26 + rg() * 24]);
-    }
-    for (const [x, y, r] of clumps) {
-      c.fillStyle = shadeHex(greens[Math.floor(rg() * 4)], 0.62);
-      c.beginPath();
-      c.arc(x + 4, y + 7, r, 0, TAU);
-      c.fill();
-    }
-    for (const [x, y, r] of clumps) {
-      c.fillStyle = greens[Math.floor(rg() * 4)];
-      c.beginPath();
-      c.arc(x, y, r * 0.88, 0, TAU);
-      c.fill();
-      c.fillStyle = 'rgba(210,235,120,0.28)';
-      c.beginPath();
-      c.arc(x - r * 0.25, y - r * 0.3, r * 0.5, 0, TAU);
-      c.fill();
-    }
+    for (let i = 0; i < 24; i++) clumps.push([(rg() - 0.5) * 200, -270 + (rg() - 0.3) * 120, 20]);
     // a few oranges: this is Damascus
     for (let i = 0; i < 8; i++) {
       const [x, y] = clumps[Math.floor(rg() * clumps.length)];

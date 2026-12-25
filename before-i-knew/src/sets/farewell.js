@@ -13,6 +13,7 @@
 // a man 170 tall. Everything solid is given thickness drawn behind its face,
 // in the game's one oblique direction (depth.js).
 
+import { drawCrown, vineLeaf } from './foliage.js';
 import { rng, lerp, clamp, mixc } from '../engine/util.js';
 import * as T from './town.js';
 import { horizon } from './horizon.js';
@@ -529,7 +530,7 @@ export function nomansLook(g, k = 0) {
       highs: [lerp(1.0, 1.05, k), 1.0, lerp(1.02, 0.94, k)],
     },
     // a pale breath lying along the street: low and cool
-    fog: { density: lerp(0.38, 0.22, k), height: 150, color: mixc([0.7, 0.73, 0.78], [0.8, 0.74, 0.7], k) },
+    fog: { density: lerp(0.24, 0.15, k), height: 130, color: mixc([0.7, 0.73, 0.78], [0.8, 0.74, 0.7], k) },
     fade: g.a?.endFade || 0,
   };
 }
@@ -766,7 +767,7 @@ export function drawNomans(R, g, { k = 0, t = g?.time ?? 0, maher = 'dignity', l
       lite: g?.settings?.get?.('quality') === 'low',
     });
     // the town beyond, flat roofs and a minaret, drawn pale into the haze
-    T.skyline(R, { depth: 0.3, y: 14, color: '#9ea2a8', seed: 52, x0: -1200, x1: 7200, minarets: [1500, 4200], haze: [rgbHex(haze), 0.55] });
+    T.skyline(R, { depth: 0.3, y: 14, color: '#9ea2a8', seed: 52, x0: -1200, x1: 7200, minarets: [1500, 4200], haze: [rgbHex(haze), 0.55], behind: { far: 0.6 } });
   });
   // one thin thread of smoke, a long way off
   farShift(R, origin, () => T.plume(R, 2300, 20, t, { depth: 0.3, age: 1, color: [196, 196, 198], height: 330, width: 70, alpha: 0.5 }));
@@ -882,19 +883,13 @@ export function cemeteryLook(g, k = 0) {
   };
 }
 
-// a heart-lobed vine leaf, pointing down, at (x, y), size s
+// a vine leaf hanging at (x, y), size s
 export function leaf(c, x, y, s, rot) {
   c.save();
   c.translate(x, y);
   c.rotate(rot);
-  c.beginPath();
-  c.moveTo(0, s);
-  c.bezierCurveTo(-s * 1.1, s * 0.6, -s * 1.25, -s * 0.55, -s * 0.38, -s * 0.5);
-  c.lineTo(-s * 0.12, -s * 0.95);
-  c.lineTo(s * 0.12, -s * 0.5);
-  c.lineTo(s * 0.38, -s * 0.5);
-  c.bezierCurveTo(s * 1.25, -s * 0.55, s * 1.1, s * 0.6, 0, s);
-  c.fill();
+  c.translate(0, -s * 0.9);
+  vineLeaf(c, s * 1.9);
   c.restore();
 }
 
@@ -1108,21 +1103,20 @@ function dapples(R, t) {
 // A fruit tree behind the wall: a trunk, a mass of canopy.
 function orchardTrees(R, depth, baseY, size, color, seed, step, hazeCol, hazeA, light = 0) {
   R.layer(depth);
+  const lit = mixHex(color, '#c2cf7c', 0.55 + light * 0.3);
+  const opts = (v) => ({ seed: seed * 10 + v, leaf: 6.5, clumps: 11, dark: mixHex(color, '#1c2c18', 0.55), mid: color, lit });
   const draw = (c, col) => {
     cells(R, depth, step, seed, (i, x, r) => {
       const h = size * (0.7 + r() * 0.6);
       const cx = x + step * (0.2 + r() * 0.6);
       c.fillStyle = col || '#3a2c20';
-      c.fillRect(cx - h * 0.04, baseY - h * 0.38, h * 0.08, h * 0.4);
-      const blobs = 7;
-      for (let b = 0; b < blobs; b++) {
-        const a = (b / blobs) * Math.PI * 2 + r();
-        const rr = h * (0.2 + r() * 0.14);
-        c.fillStyle = col || mixHex(color, '#8da552', r() * 0.35 * (0.4 + light));
-        c.beginPath();
-        c.arc(cx + Math.cos(a) * h * 0.26, baseY - h * 0.62 + Math.sin(a) * h * 0.2, rr, 0, Math.PI * 2);
-        c.fill();
-      }
+      c.fillRect(cx - h * 0.03, baseY - h * 0.42, h * 0.06, h * 0.44);
+      const v = Math.floor(r() * 4);
+      if (!col) return drawCrown(c, cx, baseY - h * 0.64, 96, 70, opts(v), h / 190);
+      c.fillStyle = col;
+      c.beginPath();
+      c.ellipse(cx, baseY - h * 0.64, h * 0.46, h * 0.33, 0, 0, Math.PI * 2);
+      c.fill();
     });
   };
   R.paint((c) => draw(c, null));
@@ -1697,7 +1691,7 @@ export function drawCemetery(R, g, { k = 0, t = g?.time ?? 0, filled, stones, lo
   farShift(R, origin, () => {
     horizon(R, { haze: [244, 222, 184], shade: [150, 150, 148], cloud: [255, 244, 224], span: 4200, seed: 9, t, lite: g?.settings?.get?.('quality') === 'low' });
     // the town, damaged and standing, far to the left, faintly smoking, caught by the sun
-    T.skyline(R, { depth: 0.22, y: -10, color: '#b9a089', seed: 63, x0: -3000, x1: 5000, minarets: [-600, 700], haze: ['#f2dcb4', 0.45] });
+    T.skyline(R, { depth: 0.22, y: -10, color: '#b9a089', seed: 63, x0: -3000, x1: 5000, minarets: [-600, 700], haze: ['#f2dcb4', 0.45], behind: null });
   });
   farShift(R, origin, () => {
     for (const [px, h, w, a] of [[-1020, 360, 70, 0.55], [-640, 270, 60, 0.45], [-180, 200, 50, 0.38]]) T.plume(R, px, 30, t, { depth: 0.22, age: 1, color: [224, 204, 176], height: h, width: w, alpha: a });
@@ -1729,19 +1723,20 @@ export function drawCemetery(R, g, { k = 0, t = g?.time ?? 0, filled, stones, lo
       c.translate(tx, -h * 0.55);
       c.rotate(swayAng(t, i * 2.3 + 0.5, 0.02, 4.8 + (i % 3) * 0.5));
       c.translate(-tx, h * 0.55);
-      for (let b = 0; b < 9; b++) {
-        const a = (b / 9) * 6.283 + r();
-        const rr = 36 + r() * 24;
-        c.fillStyle = mixHex(['#5f7a3c', '#6e8844', '#52703a'][b % 3], '#a2b866', r() * 0.35);
-        c.beginPath();
-        c.arc(tx + Math.cos(a) * 52, -h * 0.82 + Math.sin(a) * 34, rr, 0, Math.PI * 2);
-        c.fill();
-      }
-      if (r() < 0.4) {
-        c.fillStyle = '#b8402e';
-        for (let q = 0; q < 4; q++) {
+      const v = Math.floor(r() * 4);
+      drawCrown(c, tx, -h * 0.82, 98, 72, { seed: 60 + v, leaf: 8, clumps: 13, dark: '#2c4524', mid: ['#5f7a3c', '#6e8844', '#52703a', '#647c40'][v], lit: '#b6c473' }, 0.86 + r() * 0.3);
+      if (v === 1) {
+        // pomegranates, among the leaves
+        for (let q = 0; q < 5; q++) {
+          const qx = tx + (r() - 0.5) * 120;
+          const qy = -h * 0.82 + (r() - 0.35) * 70;
+          c.fillStyle = '#8f3226';
           c.beginPath();
-          c.arc(tx + (r() - 0.5) * 90, -h * 0.82 + (r() - 0.3) * 50, 4, 0, 6.283);
+          c.arc(qx, qy, 4.4, 0, 6.283);
+          c.fill();
+          c.fillStyle = 'rgba(255,190,150,0.5)';
+          c.beginPath();
+          c.arc(qx - 1.4, qy - 1.6, 1.4, 0, 6.283);
           c.fill();
         }
       }

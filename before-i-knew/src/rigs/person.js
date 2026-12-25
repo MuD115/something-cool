@@ -246,9 +246,10 @@ function seg(ctx, x0, y0, x1, y1, w, color) {
 }
 
 // A tapered limb: wide at the root, narrower at the end, rounded at both
-// joints, with the back of it in shade and a thin light edge at the front
-// (the figure faces +x in its own space).
-function taper(ctx, x0, y0, x1, y1, w0, w1, color, shadeK = 0.16) {
+// joints and turned like a cylinder: its back away from the light, a soft
+// band of it a little forward of the middle (the figure faces +x in its own
+// space). `back` and `front` fill it out between the joints: a calf, a thigh.
+function taper(ctx, x0, y0, x1, y1, w0, w1, color, shadeK = 0.16, { back = 0, front = 0 } = {}) {
   const dx = x1 - x0;
   const dy = y1 - y0;
   const len = Math.hypot(dx, dy) || 1;
@@ -260,37 +261,50 @@ function taper(ctx, x0, y0, x1, y1, w0, w1, color, shadeK = 0.16) {
   }
   const r0 = w0 / 2;
   const r1 = w1 / 2;
+  const a = Math.atan2(ny, nx);
+  const sweep = Math.sign(dx * ny - dy * nx) || 1; // which way round the caps go
+  const mx = x0 + dx * 0.38;
+  const my = y0 + dy * 0.38;
+  const rm = lerp(r0, r1, 0.38);
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(x0 + nx * r0, y0 + ny * r0);
+    ctx.quadraticCurveTo(mx + nx * (rm + back), my + ny * (rm + back), x1 + nx * r1, y1 + ny * r1);
+    ctx.arc(x1, y1, r1, a, a + Math.PI, sweep > 0);
+    ctx.quadraticCurveTo(mx - nx * (rm + front), my - ny * (rm + front), x0 - nx * r0, y0 - ny * r0);
+    ctx.arc(x0, y0, r0, a + Math.PI, a, sweep > 0);
+    ctx.closePath();
+  };
+  path();
   ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(x0 + nx * r0, y0 + ny * r0);
-  ctx.lineTo(x1 + nx * r1, y1 + ny * r1);
-  ctx.lineTo(x1 - nx * r1, y1 - ny * r1);
-  ctx.lineTo(x0 - nx * r0, y0 - ny * r0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(x0, y0, r0, 0, Math.PI * 2);
-  ctx.arc(x1, y1, r1, 0, Math.PI * 2);
   ctx.fill();
   if (shadeK <= 0) return;
-  // the back of the limb, turned from the light
-  ctx.fillStyle = `rgba(0,0,0,${shadeK})`;
-  ctx.beginPath();
-  ctx.moveTo(x0 + nx * r0, y0 + ny * r0);
-  ctx.lineTo(x1 + nx * r1, y1 + ny * r1);
-  ctx.lineTo(x1 + nx * r1 * 0.2, y1 + ny * r1 * 0.2);
-  ctx.lineTo(x0 + nx * r0 * 0.2, y0 + ny * r0 * 0.2);
-  ctx.closePath();
+  const k = shadeK / 0.16;
+  const rr = Math.max(r0, r1) + 1.5;
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const g = ctx.createLinearGradient(cx + nx * rr, cy + ny * rr, cx - nx * rr, cy - ny * rr);
+  g.addColorStop(0, `rgba(10,6,14,${0.36 * k})`);
+  g.addColorStop(0.4, `rgba(10,6,14,${0.1 * k})`);
+  g.addColorStop(0.66, `rgba(255,244,224,${0.1 * k})`);
+  g.addColorStop(1, `rgba(10,6,14,${0.1 * k})`);
+  ctx.fillStyle = g;
   ctx.fill();
-  // and the front edge catching it
-  ctx.fillStyle = `rgba(255,255,255,${shadeK * 0.35})`;
-  ctx.beginPath();
-  ctx.moveTo(x0 - nx * r0, y0 - ny * r0);
-  ctx.lineTo(x1 - nx * r1, y1 - ny * r1);
-  ctx.lineTo(x1 - nx * r1 * 0.6, y1 - ny * r1 * 0.6);
-  ctx.lineTo(x0 - nx * r0 * 0.6, y0 - ny * r0 * 0.6);
-  ctx.closePath();
-  ctx.fill();
+}
+
+// Creases in cloth: a dark line with a light one beside it.
+function crease(ctx, pts, a = 0.16, w = 1.1) {
+  for (const [o, st] of [[0.9, `rgba(255,246,228,${a * 0.6})`], [0, `rgba(12,8,14,${a})`]]) {
+    ctx.strokeStyle = st;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const [x0, y0, qx, qy, x1, y1] of pts) {
+      ctx.moveTo(x0 + o, y0 + o * 0.5);
+      ctx.quadraticCurveTo(qx + o, qy + o * 0.5, x1 + o, y1 + o * 0.5);
+    }
+    ctx.stroke();
+  }
 }
 
 export class Person {
@@ -486,48 +500,103 @@ export class Person {
     this.arm(ctx, j.shoulder, j.elbowF, j.handF, far(sleeveCol), o.skin, far(o.skin), false);
     this.leg(ctx, j.kneeF, j.footF, p.shinF, far(C.trousers), far(o.shoes), far(o.skin), true);
 
-    if (o.robe || longCoat) {
+    const skirted = o.robe || longCoat;
+    // (sitting or kneeling, the cloth is drawn over the thighs instead)
+    const hangs = skirted && Math.min(j.kneeN[1], j.kneeF[1]) > 22;
+    if (hangs) this.leg(ctx, j.kneeN, j.footN, p.shinN, C.trousers, o.shoes, o.skin, false);
+    if (skirted) {
       // a jalabiya or long coat: a skirt from the hip that follows the legs
       const kn = j.kneeN;
       const kf = j.kneeF;
       const fn = j.footN;
       const ff = j.footF;
-      const bottom = Math.max(fn[1], ff[1]) - (o.robe ? 7 : 16);
-      ctx.beginPath();
-      ctx.moveTo(-12, -4);
-      ctx.lineTo(12, -4);
-      ctx.lineTo(Math.max(kn[0], kf[0]) + 10, Math.max(kn[1], kf[1]));
-      ctx.lineTo(Math.max(fn[0], ff[0]) + 6, bottom);
-      ctx.lineTo(Math.min(fn[0], ff[0]) - 8, bottom + 2);
-      ctx.lineTo(Math.min(kn[0], kf[0]) - 12, Math.max(kn[1], kf[1]));
-      ctx.closePath();
-      ctx.fillStyle = longCoat ? C.layer : C.top;
+      const bottom = Math.max(fn[1], ff[1]) - (o.robe ? 6 : 15);
+      const kfx = Math.max(kn[0], kf[0]) + (hangs ? 11 : 10);
+      const kbx = Math.min(kn[0], kf[0]) - 12;
+      const ky = Math.max(kn[1], kf[1]);
+      const bfx = Math.max(fn[0], ff[0], hangs ? kfx - 14 : -99) + 8;
+      const bbx = Math.min(fn[0], ff[0]) - 9;
+      const col = longCoat ? C.layer : C.top;
+      const skirt = () => {
+        ctx.beginPath();
+        ctx.moveTo(-12, -6);
+        ctx.lineTo(12, -6);
+        if (hangs) {
+          ctx.quadraticCurveTo(Math.max(12.5, kfx * 0.72), ky * 0.35, kfx, ky);
+          ctx.quadraticCurveTo(kfx - 1, (ky + bottom) / 2, bfx, bottom);
+          ctx.quadraticCurveTo((bfx + bbx) / 2, bottom + 4.5, bbx, bottom + 1);
+          ctx.quadraticCurveTo(lerp(kbx, bbx, 0.5) - 7, (ky + bottom) / 2, kbx - 1, ky);
+          ctx.quadraticCurveTo(Math.min(-12.5, kbx * 0.72), ky * 0.35, -12, -6);
+        } else {
+          ctx.lineTo(kfx, ky);
+          ctx.lineTo(bfx, bottom);
+          ctx.lineTo(bbx, bottom + 2);
+          ctx.lineTo(kbx, ky);
+        }
+        ctx.closePath();
+      };
+      skirt();
+      ctx.fillStyle = col;
       ctx.fill();
-      // a fold or two
-      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(2, 4);
-      ctx.lineTo((kn[0] + fn[0]) / 2, bottom - 6);
-      ctx.stroke();
+      if (hangs) {
+        ctx.save();
+        skirt();
+        ctx.clip();
+        const g = ctx.createLinearGradient(Math.min(kbx, bbx), 0, Math.max(kfx, bfx), 0);
+        g.addColorStop(0, 'rgba(10,6,14,0.32)');
+        g.addColorStop(0.42, 'rgba(10,6,14,0.08)');
+        g.addColorStop(0.72, 'rgba(255,244,224,0.1)');
+        g.addColorStop(1, 'rgba(10,6,14,0.1)');
+        ctx.fillStyle = g;
+        ctx.fillRect(-90, -10, 180, bottom + 20);
+        // the near leg pushing at the cloth, and the hollow behind it
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const [ox, wd, st] of [[-9, 10, 'rgba(10,6,14,0.07)'], [-7, 5, 'rgba(10,6,14,0.07)'], [2, 11, 'rgba(255,246,228,0.045)'], [3, 6, 'rgba(255,246,228,0.05)']]) {
+          ctx.strokeStyle = st;
+          ctx.lineWidth = wd;
+          ctx.beginPath();
+          ctx.moveTo(ox * 0.6, 10);
+          ctx.lineTo(kn[0] + ox, kn[1]);
+          ctx.lineTo(fn[0] + ox, bottom + 6);
+          ctx.stroke();
+        }
+        // folds, falling from the hip and opening towards the hem
+        const folds = [];
+        for (const [u, u2] of [[0.22, 0.12], [0.4, 0.34], [0.62, 0.6], [0.82, 0.86]]) {
+          const tx = lerp(-10, 10, u);
+          const bx = lerp(bbx, bfx, u2);
+          folds.push([tx, 14 + u * 16, lerp(tx, lerp(kbx, kfx, u2), 0.7), ky * 0.9, bx, bottom + 3]);
+        }
+        crease(ctx, folds, 0.15, 1.3);
+        ctx.fillStyle = 'rgba(10,6,14,0.14)'; // the hem, turned up and sewn
+        ctx.fillRect(-90, bottom - 3.5, 180, 1.1);
+        ctx.restore();
+      }
     }
-    this.leg(ctx, j.kneeN, j.footN, p.shinN, o.robe ? C.top : C.trousers, o.shoes, o.skin, false);
+    if (!hangs) this.leg(ctx, j.kneeN, j.footN, p.shinN, o.robe ? C.top : C.trousers, o.shoes, o.skin, false);
 
     // torso
     const up = [Math.sin(p.torso), -Math.cos(p.torso)];
     const side = [Math.cos(p.torso), Math.sin(p.torso)];
     const at = (d, s) => [up[0] * d + side[0] * s, up[1] * d + side[1] * s];
     const w = o.baggy ? 14 : 11.5;
+    const loose = !o.belt && !o.robe && !longCoat; // a shirt or jacket worn out over the trousers
+    const hem = o.baggy ? -10 : loose ? -9 : -4;
     const torsoPath = () => {
+      const h = hunch(p.torso);
       ctx.beginPath();
-      const pts = [at(o.baggy ? -10 : -4, -w), at(o.baggy ? -10 : -2, w), at(L.torso - 15, w + 1.5), at(L.torso - 3, 9), at(L.torso, -3)];
-      ctx.moveTo(...pts[0]);
-      for (const q of pts.slice(1)) ctx.lineTo(...q);
+      ctx.moveTo(...at(hem, -w - (loose ? 0.8 : 0)));
+      ctx.quadraticCurveTo(...at(hem - (loose ? 2 : 0), 0), ...at(hem + 1.5, w + (loose ? 1 : 0)));
+      // belly, chest, and the slope up to the collar
+      ctx.quadraticCurveTo(...at(12, w + 1.6), ...at(L.torso * 0.5, w + 1.2));
+      ctx.quadraticCurveTo(...at(L.torso - 13, w + 2.6), ...at(L.torso - 7, w - 0.6));
+      ctx.quadraticCurveTo(...at(L.torso - 2, 8), ...at(L.torso, 1));
+      ctx.lineTo(...at(L.torso, -3.5));
       // the back: straight when upright, rounding into a curve as he bends
       // forward (upper back humped, shoulders rolled), flat again lying down
-      const h = hunch(p.torso);
-      ctx.lineTo(...at(L.torso - 6, -11 - 2 * h));
-      ctx.quadraticCurveTo(...at(L.torso * 0.5, -w - 0.5 - 7 * h), ...at(6, -w - 1.5 * h));
+      ctx.quadraticCurveTo(...at(L.torso - 2.5, -10), ...at(L.torso - 9, -11.6 - 2.4 * h));
+      ctx.quadraticCurveTo(...at(L.torso * 0.5, -w - 1.4 - 7 * h), ...at(8, -w + 0.6 - 1.5 * h));
       ctx.closePath();
     };
     torsoPath();
@@ -537,16 +606,44 @@ export class Person {
     torsoPath();
     ctx.clip();
     if (o.pattern) this.pattern(ctx, o, -30, -L.torso - 10, 60, L.torso + 14, p.torso);
-    // form: the back of the body in shadow
-    const g = ctx.createLinearGradient(...at(20, -w), ...at(20, w));
-    g.addColorStop(0, 'rgba(0,0,0,0.22)');
-    g.addColorStop(0.55, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(255,255,255,0.05)');
-    ctx.fillStyle = g;
-    ctx.fillRect(-40, -80, 80, 100);
     // layers over the shirt
     if (o.layer) this.layerSide(ctx, o, C, at, w);
+    // form: the back of the body turned from the light, the chest to it
+    const g = ctx.createLinearGradient(...at(20, -w - 2), ...at(20, w + 3));
+    g.addColorStop(0, 'rgba(10,6,14,0.36)');
+    g.addColorStop(0.36, 'rgba(10,6,14,0.1)');
+    g.addColorStop(0.7, 'rgba(255,244,224,0.1)');
+    g.addColorStop(1, 'rgba(10,6,14,0.08)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-60, -80, 120, 110);
+    // how the cloth hangs: gathered at the waist, pulled from the shoulder
+    const fold = (d0, s0, d1, s1, d2, s2) => [...at(d0, s0), ...at(d1, s1), ...at(d2, s2)];
+    crease(ctx, [
+      fold(7, -w + 1, 10, -w + 7, 8, -w + 12),
+      fold(13, -w + 1, 17, -w + 6, 16, -w + 10),
+      fold(9, w - 1, 13, w - 6, 12, w - 10),
+      fold(L.torso - 14, 7, L.torso - 24, 5, L.torso - 31, 8),
+    ], 0.15);
+    // the near arm's own shade on his side
+    ctx.strokeStyle = 'rgba(10,6,14,0.17)';
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(j.shoulder[0] + 2.5, j.shoulder[1] + 3);
+    ctx.lineTo(j.elbowN[0] + 3, j.elbowN[1] + 2);
+    ctx.lineTo(j.handN[0] + 3, j.handN[1] + 2);
+    ctx.stroke();
     ctx.restore();
+    if (loose || o.baggy) {
+      // the hem's shadow on what's under it
+      ctx.strokeStyle = 'rgba(10,6,14,0.28)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(...at(hem - 0.8, -w + 1));
+      ctx.quadraticCurveTo(...at(hem - 2.8, 0), ...at(hem + 0.7, w - 1));
+      ctx.stroke();
+    }
     // collar line and placket
     ctx.strokeStyle = 'rgba(0,0,0,0.2)';
     ctx.lineWidth = 1.3;
@@ -587,7 +684,7 @@ export class Person {
     // head and neck
     const ha = p.torso + p.head;
     const [hdx, hdy] = j.head;
-    limb(ctx, j.neck[0], j.neck[1] + 3, hdx - Math.sin(ha) * 4, hdy + Math.cos(ha) * 5, 8, 7.5, shade(o.skin, 0.93));
+    limb(ctx, j.neck[0], j.neck[1] + 3, hdx - Math.sin(ha) * 4, hdy + Math.cos(ha) * 5, 8, 7.5, shade(o.skin, 0.8));
     if (o.keffiyeh === 'shoulders' || o.scarf) this.scarfSide(ctx, o, at);
     ctx.save();
     ctx.translate(hdx, hdy);
@@ -774,6 +871,11 @@ export class Person {
     ctx.ellipse(-hr * 0.22, hr * 0.12, 2.2, 3.4, 0.15, 0, Math.PI * 2);
     ctx.fillStyle = shade(skin, 0.86);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(80,34,20,0.4)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.arc(-hr * 0.2, hr * 0.12, 1.5, -2.2, 1.4);
+    ctx.stroke();
     this.hairSide(ctx, o, C, hr);
     this.beardSide(ctx, o, C, hr);
     this.eyeSide(ctx, hr, o, C);
@@ -806,6 +908,26 @@ export class Person {
     ctx.closePath();
     ctx.fillStyle = skin;
     ctx.fill();
+    // warmth in the cheek, the socket of the eye, the shade under brow and jaw
+    ctx.fillStyle = 'rgba(196,86,52,0.13)';
+    ctx.beginPath();
+    ctx.ellipse(hr * 0.46, hr * 0.32, hr * 0.3, hr * 0.2, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(90,40,24,0.17)';
+    ctx.beginPath();
+    ctx.ellipse(hr * 0.62, -hr * 0.12, hr * 0.25, hr * 0.17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-hr * 0.34, hr * 0.62);
+    ctx.quadraticCurveTo(hr * 0.02, hr * 1.02, hr * 0.5, hr * 1.06);
+    ctx.quadraticCurveTo(hr * 0.1, hr * 0.82, -hr * 0.34, hr * 0.62);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,238,214,0.2)'; // light down the nose
+    ctx.beginPath();
+    ctx.moveTo(hr * 0.8, -hr * 0.1);
+    ctx.lineTo(hr * 1.1, hr * 0.28);
+    ctx.lineTo(hr * 0.94, hr * 0.3);
+    ctx.fill();
     // nostril and mouth line
     ctx.fillStyle = shade(skin, 0.7);
     ctx.fillRect(hr * 0.86, hr * 0.33, 1.2, 0.9);
@@ -825,11 +947,22 @@ export class Person {
     ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.fillStyle = 'rgba(22,16,12,0.85)';
-    if (this.blink > 0) ctx.fillRect(hr * 0.48, -hr * 0.14, 3, 0.9);
+    if (this.blink > 0) ctx.fillRect(hr * 0.48, -hr * 0.12, 3, 0.9);
     else {
+      ctx.fillStyle = 'rgba(244,238,226,0.9)';
       ctx.beginPath();
-      ctx.ellipse(hr * 0.6, -hr * 0.12, 1.25, 1.05, 0, 0, Math.PI * 2);
+      ctx.ellipse(hr * 0.63, -hr * 0.11, 2, 1.15, 0.08, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = 'rgba(30,18,12,0.95)';
+      ctx.beginPath();
+      ctx.ellipse(hr * 0.68, -hr * 0.115, 1.12, 1.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(34,20,14,0.8)'; // the upper lid
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(hr * 0.43, -hr * 0.13);
+      ctx.quadraticCurveTo(hr * 0.6, -hr * 0.27, hr * 0.82, -hr * 0.14);
+      ctx.stroke();
     }
   }
 
@@ -1026,6 +1159,15 @@ export class Person {
       ctx.moveTo(...pts[0]);
       for (const q of pts.slice(1)) ctx.lineTo(...q);
       ctx.stroke();
+      // turned away at both edges, a soft light down the middle
+      for (const [dx, k, st] of [[-w * 0.36, 0.28, 'rgba(10,6,14,0.16)'], [w * 0.36, 0.28, 'rgba(10,6,14,0.2)'], [-w * 0.06, 0.34, 'rgba(255,244,224,0.08)']]) {
+        ctx.strokeStyle = st;
+        ctx.lineWidth = w * k;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0] + dx, pts[0][1]);
+        for (const q of pts.slice(1)) ctx.lineTo(q[0] + dx, q[1]);
+        ctx.stroke();
+      }
     };
     const leg = (side, knee, foot, cloth) => {
       const x0 = side * 6.5;
@@ -1063,6 +1205,13 @@ export class Person {
       ctx.closePath();
       ctx.fillStyle = o.layer?.kind === 'coat' ? C.layer : C.top;
       ctx.fill();
+      const sg = ctx.createLinearGradient(-wide - 4, 0, wide + 4, 0);
+      sg.addColorStop(0, 'rgba(10,6,14,0.3)');
+      sg.addColorStop(0.42, 'rgba(255,244,224,0.07)');
+      sg.addColorStop(1, 'rgba(10,6,14,0.32)');
+      ctx.fillStyle = sg;
+      ctx.fill();
+      crease(ctx, [-0.6, -0.2, 0.25, 0.65].map((u) => [u * wide * 0.8, 12 + Math.abs(u) * 14, u * wide, bottom * 0.5, u * (wide + 4), bottom - 1]), 0.14, 1.2);
     }
     const arm = (side, e, h) => {
       const sx = side * (wide + 2);
@@ -1106,11 +1255,17 @@ export class Person {
       } else ctx.fillRect(-30, ny - 4, 60, -ny + 10);
     }
     const g = ctx.createLinearGradient(-wide, 0, wide, 0);
-    g.addColorStop(0, 'rgba(0,0,0,0.16)');
-    g.addColorStop(0.5, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(0,0,0,0.16)');
+    g.addColorStop(0, 'rgba(10,6,14,0.28)');
+    g.addColorStop(0.42, 'rgba(255,244,224,0.08)');
+    g.addColorStop(1, 'rgba(10,6,14,0.3)');
     ctx.fillStyle = g;
     ctx.fillRect(-30, ny - 4, 60, -ny + 10);
+    crease(ctx, [
+      [-wide + 1, -6, -wide + 7, -9, -wide + 11, -6],
+      [wide - 1, -9, wide - 7, -13, wide - 10, -10],
+      [-wide + 2, sy + 14, -wide + 6, sy + 20, -wide + 5, sy + 27],
+      [wide - 2, sy + 14, wide - 6, sy + 20, wide - 5, sy + 27],
+    ], 0.13);
     ctx.restore();
     ctx.strokeStyle = 'rgba(0,0,0,0.16)';
     ctx.lineWidth = 1.3;
@@ -1202,11 +1357,14 @@ export class Person {
     if (o.headwear === 'hijab') {
       ctx.beginPath();
       ctx.ellipse(0, 1, hr * 1.12, hr * 1.28, 0, 0, Math.PI * 2);
-      ctx.moveTo(-hr * 1.1, 4);
-      ctx.quadraticCurveTo(-hr * 1.3, hr * 2.2, 0, hr * 2.3);
-      ctx.quadraticCurveTo(hr * 1.3, hr * 2.2, hr * 1.1, 4);
       ctx.fillStyle = C.head;
       ctx.fill();
+      ctx.beginPath(); // (a path of its own: the two overlap, and would cut each other out)
+      ctx.moveTo(-hr * 1.1, 2);
+      ctx.quadraticCurveTo(-hr * 1.35, hr * 2.2, 0, hr * 2.4);
+      ctx.quadraticCurveTo(hr * 1.35, hr * 2.2, hr * 1.1, 2);
+      ctx.fill();
+      crease(ctx, [[-hr * 0.7, hr * 1.2, -hr * 0.3, hr * 1.7, hr * 0.5, hr * 1.5], [-hr * 0.8, hr * 1.5, -hr * 0.2, hr * 2.05, hr * 0.6, hr * 1.85]], 0.14);
       if (front) {
         ctx.beginPath();
         ctx.ellipse(0, 1.5, hr * 0.66, hr * 0.86, 0, 0, Math.PI * 2);
@@ -1389,17 +1547,22 @@ export class Person {
 
   leg(ctx, knee, foot, shinA, cloth, shoe, skin, far) {
     const o = this.o;
-    taper(ctx, 0, 0, knee[0], knee[1], 15, 11.5, cloth, far ? 0.1 : 0.16);
-    taper(ctx, knee[0], knee[1], foot[0], foot[1], 11.5, 9, cloth, far ? 0.1 : 0.16);
+    taper(ctx, 0, 0, knee[0], knee[1], 16.5, 11.8, cloth, far ? 0.1 : 0.16, { front: 1.4, back: 0.8 });
+    taper(ctx, knee[0], knee[1], foot[0], foot[1] - 1.5, 11.8, 10.2, cloth, far ? 0.1 : 0.16, { back: 1.8 });
     // a crease behind a bent knee
     const bend = Math.abs(Math.atan2(knee[0], knee[1]) - Math.atan2(foot[0] - knee[0], foot[1] - knee[1]));
     if (bend > 0.35) {
-      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(knee[0] - 3, knee[1] - 3);
-      ctx.lineTo(knee[0] - 5, knee[1] + 3);
-      ctx.stroke();
+      crease(ctx, [
+        [knee[0] - 5.5, knee[1] - 1, knee[0] - 1, knee[1] - 1.5, knee[0] + 2, knee[1] - 4],
+        [knee[0] - 5.5, knee[1] + 2, knee[0] - 1, knee[1] + 2, knee[0] + 2.5, knee[1] + 4],
+      ], 0.18, 1);
+    }
+    if (!far) {
+      // cloth breaking over the shoe
+      const u = [knee[0] - foot[0], knee[1] - foot[1]];
+      const ul = Math.hypot(...u) || 1;
+      const q = [foot[0] + (u[0] / ul) * 7, foot[1] + (u[1] / ul) * 7];
+      crease(ctx, [[q[0] - 4, q[1] - 1, q[0], q[1] + 2, q[0] + 4, q[1] - 1]], 0.16, 1);
     }
     ctx.save();
     ctx.translate(foot[0], foot[1]);
@@ -1485,6 +1648,21 @@ export class Person {
     ctx.beginPath();
     ctx.ellipse(1.5, 3, 2.6, 1.5, 0.6, 0, Math.PI * 2);
     ctx.fill();
+    if (near) {
+      // knuckles and the gaps between the fingers
+      ctx.strokeStyle = 'rgba(70,30,14,0.32)';
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      for (const d of [-1.4, 0.1, 1.5]) {
+        ctx.moveTo(4.4, d);
+        ctx.lineTo(7.8, d * 0.75);
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(70,30,14,0.16)';
+      ctx.beginPath();
+      ctx.ellipse(2, 1.9, 4.6, 1.4, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }

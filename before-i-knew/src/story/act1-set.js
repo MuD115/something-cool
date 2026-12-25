@@ -6,7 +6,7 @@
 import { lerp, clamp, rng, noise1, mixc, smooth } from '../engine/util.js';
 import * as T from '../sets/town.js';
 import { horizon, rgbOf } from '../sets/horizon.js';
-import { alleyImage, blend, lot } from '../sets/architecture.js';
+import { alleyImage, blend, lot, blockWall, tinted, spall } from '../sets/architecture.js';
 import { depthCast, deepScenery, figureBox } from '../engine/dof.js';
 import { DEPTH, extrudePoly, extrudeRect } from '../sets/depth.js';
 import { Person, POSES } from '../rigs/person.js';
@@ -45,7 +45,7 @@ export const X = {
   newsStart: 9250,
   kerb: 9520,
   olive: 9730,
-  abu: 9690,
+  abu: 9640,
   south: 10020,
   end: 10250,
 };
@@ -580,6 +580,10 @@ export function drawStreet(R, g) {
       c.lineTo(X.catWall + 55, -120);
       c.lineTo(X.catWall + 60, 2);
       c.fill();
+      c.save();
+      c.clip();
+      blockWall(c, X.catWall - 62, 124, 158, '#a99c86');
+      c.restore();
     });
   }
   if (near(X.battery - 100, X.battery + 200)) {
@@ -718,24 +722,44 @@ export function drawStreet(R, g) {
   if (near(X.spotter - 300, X.spotter + 300)) {
     R.cast((c) => {
       const W = SPOT_WIN;
-      // the wall is 26 thick: its top and right-hand end, and the window's
-      // left jamb and sill seen through the opening
-      extrudeRect(c, W.x0 - 110, W.top - 70, W.x1 - W.x0 + 220, W.floor - W.top + 82, 26, { color: '#b5a892' });
-      c.fillStyle = '#b5a892';
+      // his post is a closed-in balcony: a bay standing out from the wall on
+      // its slab, blocked up to the sill, its render the building's own
+      const m = 38;
+      const col = tinted(T.CONCRETE[0], 13);
+      const [bx, bw, by, bh] = [W.x0 - m, W.x1 - W.x0 + m * 2, W.top - 90, W.floor - W.top + 96];
+      extrudeRect(c, bx, by, bw, bh, 20, { color: col });
+      c.fillStyle = col;
       c.beginPath();
-      c.rect(W.x0 - 110, W.top - 70, W.x1 - W.x0 + 220, W.floor - W.top + 82);
+      c.rect(bx, by, bw, bh);
       c.rect(W.x1, W.top, W.x0 - W.x1, W.sill - W.top); // the opening (reverse winding)
       c.fill('evenodd');
-      // plaster stains and a crack
-      c.fillStyle = 'rgba(80,66,50,0.14)';
-      c.fillRect(W.x0 - 90, W.sill + 6, 60, 40);
-      c.strokeStyle = 'rgba(60,50,40,0.35)';
-      c.lineWidth = 1;
+      c.save();
       c.beginPath();
-      c.moveTo(W.x1 + 30, W.top - 60);
-      c.lineTo(W.x1 + 44, W.top - 20);
-      c.lineTo(W.x1 + 38, W.top + 30);
-      c.stroke();
+      c.rect(bx, W.sill + 7, bw, by + bh - W.sill - 7);
+      c.clip();
+      c.translate(0, by + bh);
+      blockWall(c, bx, bw, 40, col);
+      c.restore();
+      const sh = c.createLinearGradient(bx, 0, bx + bw, 0);
+      sh.addColorStop(0, 'rgba(255,246,226,0.12)');
+      sh.addColorStop(1, 'rgba(26,18,12,0.2)');
+      c.fillStyle = sh;
+      c.beginPath();
+      c.rect(bx, by, bw, bh);
+      c.rect(W.x1, W.top, W.x0 - W.x1, W.sill - W.top);
+      c.fill('evenodd');
+      spall(c, W.x1 + 18, W.sill + 14, 7, 16, rng(3));
+      // the brackets under the slab
+      c.fillStyle = '#6f6656';
+      for (const x of [bx + 14, bx + bw - 26]) {
+        c.beginPath();
+        c.moveTo(x, W.floor + 12);
+        c.lineTo(x + 12, W.floor + 12);
+        c.lineTo(x + 12, W.floor + 20);
+        c.lineTo(x + 4, W.floor + 42);
+        c.lineTo(x, W.floor + 42);
+        c.fill();
+      }
       c.save();
       c.beginPath();
       c.rect(W.x0, W.top, W.x1 - W.x0, W.sill - W.top);
@@ -752,7 +776,9 @@ export function drawStreet(R, g) {
       c.fillStyle = '#cfc3ab';
       c.fillRect(W.x0 - 8, W.sill, W.x1 - W.x0 + 16, 7);
       c.fillStyle = '#8f846f';
-      c.fillRect(W.x0 - 110, W.floor + 6, W.x1 - W.x0 + 220, 8);
+      c.fillRect(bx - 5, W.floor + 5, bw + 10, 9);
+      c.fillStyle = 'rgba(255,246,226,0.3)';
+      c.fillRect(bx - 5, W.floor + 5, bw + 10, 1.5);
       // the frame, what's left of it
       c.strokeStyle = '#5a4a38';
       c.lineWidth = 3;

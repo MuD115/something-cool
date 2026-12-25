@@ -17,6 +17,7 @@
 
 import { lerp, rng, smooth, clamp, mixc } from '../engine/util.js';
 import * as T from './town.js';
+import { drawCrown } from './foliage.js';
 import { horizon } from './horizon.js';
 import { deepScenery } from '../engine/dof.js';
 import { extrudePoly, extrudeRect, holeReveal } from './depth.js';
@@ -1472,6 +1473,11 @@ function farPlain(R, k, o = {}) {
 }
 
 // Grape arbours: rows of posts and wire under a roof of vine leaves.
+// any css colour as #rrggbb
+function hex6(v) {
+  if (v[0] === '#') return v;
+  return `#${v.match(/[\d.]+/g).slice(0, 3).map((n) => Math.round(+n).toString(16).padStart(2, '0')).join('')}`;
+}
 function arbours(R, k, t, o) {
   const d = o.d || 0.78;
   const seed = o.seed || 3;
@@ -1505,13 +1511,14 @@ function arbours(R, k, t, o) {
       for (let u = 1; u >= 0; u -= 0.05) c.lineTo(x0 - 6 + u * (w + 12), base - hh + 24 + Math.sin(u * 23 + i) * 7);
       c.closePath();
       c.fill();
-      // leaf clumps catching the light
-      for (let n = 0; n < 16; n++) {
-        const u = r();
-        c.fillStyle = toward(r() < 0.5 ? '#5f7a38' : '#74883f', h, 0.15);
-        c.beginPath();
-        c.ellipse(x0 + u * w + Math.sin(t * 1.5 + n * 1.3 + i) * 1.6 * gu, top(u) + 7 + r() * 12, 10 + r() * 9, 6 + r() * 4, 0, 0, Math.PI * 2);
-        c.fill();
+      // the leaves themselves, in clumps along it, bright on top
+      const hq = hazeOf(quant(k));
+      const kind = (n) => ({ seed: 80 + (n % 4), leaf: 5, clumps: 9, dark: hex6(toward('#2f4422', hq, 0.2)), mid: hex6(toward('#58743a', hq, 0.15)), lit: hex6(toward('#a9b85e', hq, 0.1)) });
+      const m = Math.round(w / 46);
+      for (let n = 0; n <= m; n++) {
+        const u = n / m;
+        r();
+        drawCrown(c, x0 + u * w + Math.sin(t * 1.5 + n * 1.3 + i) * 1.6 * gu, top(u) + 13, 42, 19, kind(n + i));
       }
       // bunches hanging underneath, small and green
       for (let n = 0; n < 12; n++) {
@@ -1582,11 +1589,15 @@ function openLight(R, g, k, vx, vy) {
   const span = Math.max(1600, R.cam.view * 0.75);
   R.glow((c) => {
     // a low golden haze lying along the ground, thickest toward the sun
-    const g1 = c.createLinearGradient(cx - span, 0, vx, 0);
-    g1.addColorStop(0, 'rgba(255,196,120,0)');
-    g1.addColorStop(1, `rgba(255,196,120,${0.28 * lit})`);
+    // (a wide, flat pool about where the sun comes up, with no edge to it)
+    c.translate(vx, vy + 20);
+    c.scale(1, 0.24);
+    const g1 = c.createRadialGradient(0, 0, 0, 0, 0, span);
+    g1.addColorStop(0, `rgba(255,196,120,${0.32 * lit})`);
+    g1.addColorStop(0.5, `rgba(255,196,120,${0.12 * lit})`);
+    g1.addColorStop(1, 'rgba(255,196,120,0)');
     c.fillStyle = g1;
-    c.fillRect(cx - span, vy - 40, vx - cx + span, 40 - vy + 40);
+    c.fillRect(-span, -span, span * 2, span * 2);
   });
   T.motes(R, cx, g.time, (k - 0.3) * 0.9);
 }
@@ -1636,7 +1647,7 @@ export function drawEdgeRoad(R, g, { k = 1, t = g.time } = {}) {
     vg.addColorStop(0, 'rgba(120,110,60,0.0)');
     vg.addColorStop(1, 'rgba(30,26,12,0.3)');
     c.fillStyle = vg;
-    c.fillRect(xL, A0, 2 * vis, 160);
+    c.fillRect(xL, A0, 2 * vis, 700);
     const r = rng(41);
     for (let x = Math.floor((cx - vis) / 24) * 24; x < cx + vis; x += 24) {
       const q = rng(Math.floor(x / 24) * 7 + 1);
