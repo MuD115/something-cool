@@ -5,7 +5,7 @@ export const SHOTS = [
  ['curtain','start','walk',{},38.5,3.6,null],
  ['school','start','school',{},9,3.6,{x:20,k:.8}],
  ['part','start','walk',{},130.5,5,{x:20,k:.8}],
- ['strike','start','school',{},25,3.4,null],
+ ['strike','start','school',{},23.4,3.4,null],
  ['news','start','news',{},38,7,null],
  ['lanes','startAct2','south',{},42,3.4,null],
  ['wall','startWitness','wallW',{},7.5,3.4,{x:60,k:.85}],
