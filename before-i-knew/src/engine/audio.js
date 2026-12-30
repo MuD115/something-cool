@@ -6,6 +6,8 @@
 
 import { ZONES, ZONE_LEVELS, ZONE_MULS, blendZones } from '../story/zones.js';
 
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+
 const SURFACE_ALIAS = { pavers: 'tile', stairs: 'hollow', stairwell: 'hollow', tunnel: 'tile', rust: 'metal', puddle: 'water', floor: 'wood', crouch: 'grit' };
 
 const LIFE = ['dogFar', 'dogFar', 'childrenFar', 'tinCreak', 'rubbleSettle', 'doorFar', 'motorbikeFar'];
@@ -724,16 +726,20 @@ export class Sound {
   // coloured by what's underfoot, with a little random variation so no two
   // are alike. Crouching is softer, slower and rolled. Known surfaces: grit,
   // tile, rubble, glass, wood, water, metal, hollow; anything else is grit.
-  step(surface = 'grit', vol = 0.18, { pan, crouch = false } = {}) {
+  // How fast he's going closes the heel up on the toe and brings the foot
+  // down harder; a boot is heavier than a shoe, a sandal slaps after itself.
+  step(surface = 'grit', vol = 0.18, { pan, crouch = false, pace = 120, shoe = 'shoe' } = {}) {
     if (!this.ctx) return;
     surface = SURFACE_ALIAS[surface] || surface;
     const r = (a, b) => a + Math.random() * (b - a);
-    const v = vol * r(0.75, 1.2);
+    const run = clamp01((pace - 170) / 190);
+    const [low, hard] = { boot: [0.84, 1.18], sandal: [1.12, 0.8], small: [1.4, 0.62] }[shoe] || [1, 1];
+    const v = vol * r(0.75, 1.2) * hard * (1 + run * 0.45) * (pace < 70 && !crouch ? 0.72 : 1);
     const w = this.t;
     const o = { pan };
     const soft = crouch ? 0.55 : 1;
-    const gap = crouch ? r(0.075, 0.1) : r(0.04, 0.07); // heel to toe
-    const h = (f, dur, k, to) => this.tone(f * r(0.93, 1.08), dur, { when: w, vol: v * k * soft, to, ...o });
+    const gap = (crouch ? r(0.075, 0.1) : r(0.04, 0.07)) * (1 - run * 0.6); // heel to toe
+    const h = (f, dur, k, to) => this.tone(f * low * r(0.93, 1.08), dur, { when: w, vol: v * k * soft, to, ...o });
     const n = (when, dur, freq, q, k, extra = {}) =>
       this.noise({ when, dur, freq: freq * r(0.88, 1.15), q, vol: v * k * soft, ...extra, ...o });
     switch (surface) {
@@ -787,7 +793,40 @@ export class Sound {
         n(w + gap, crouch ? 0.11 : 0.07, 2800, 0.9, 0.8);
         if (Math.random() < 0.35) n(w + gap + r(0.02, 0.07), 0.015, r(4000, 6000), 3, 0.3);
     }
+    if (shoe === 'sandal' && !crouch) n(w + gap + r(0.09, 0.13), 0.025, 1700, 1.6, 0.28); // the sole, back against the heel
+    if (run > 0.4) n(w + gap, 0.09, 1900, 0.5, 0.25 * run); // the push off
     if (crouch) this.noise({ when: w + 0.02, dur: 0.22, freq: 2200, q: 0.5, vol: v * 0.12, attack: 0.06, ...o });
+  }
+
+  // A plastic jug taken up or set down: the knock of it, and the water after.
+  jug(vol = 0.2) {
+    if (!this.ctx) return;
+    this.tone(148, 0.09, { vol: vol * 0.8, to: 92 });
+    this.noise({ dur: 0.05, freq: 640, q: 3, vol: vol * 0.7 });
+    this.noise({ when: this.t + 0.07, dur: 0.24, freq: 420, q: 1.4, vol: vol * 0.5, attack: 0.05, sweep: 700 });
+    this.noise({ when: this.t + 0.24, dur: 0.2, freq: 560, q: 1.6, vol: vol * 0.28, attack: 0.05, sweep: 380 });
+  }
+
+  // A tool taken in the hand: wood, then the iron end of it.
+  tool(vol = 0.16) {
+    if (!this.ctx) return;
+    this.tone(260, 0.05, { vol: vol * 0.7, to: 170 });
+    this.noise({ dur: 0.03, freq: 1300, q: 2, vol: vol * 0.7 });
+    this.tone(1480, 0.13, { when: this.t + 0.05, vol: vol * 0.16 });
+    this.noise({ when: this.t + 0.05, dur: 0.03, freq: 3600, q: 3, vol: vol * 0.35 });
+  }
+
+  // A door: the latch, the hinge, and wood against its frame.
+  door(vol = 0.2, { shut = false } = {}) {
+    if (!this.ctx) return;
+    const w = this.t;
+    this.noise({ when: w, dur: 0.025, freq: 2600, q: 3, vol: vol * 0.8 });
+    this.noise({ when: w + 0.05, dur: 0.02, freq: 1900, q: 3, vol: vol * 0.5 });
+    if (!shut) this.noise({ when: w + 0.12, dur: 0.6, freq: 520, q: 16, vol: vol * 0.4, attack: 0.16, sweep: 760 });
+    else {
+      this.tone(96, 0.14, { when: w + 0.08, vol, to: 58 });
+      this.noise({ when: w + 0.08, dur: 0.07, freq: 420, q: 1, vol: vol * 0.8 });
+    }
   }
 
   // The drag of a foot coming to a stop: a short scuff, then a settle.

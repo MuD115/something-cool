@@ -975,6 +975,7 @@ function* lendHand(g, w) {
     const prop = p.rig.prop;
     p.override = () => T.pose(S.u);
     p.rig.prop = (c, hN) => T.tool(c, hN, p.rig.pose, S.u, p.time, p);
+    g.sound.tool();
     let last = g.time;
     let said = false;
     const want = 5;

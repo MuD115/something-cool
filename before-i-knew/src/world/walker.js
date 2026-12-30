@@ -7,6 +7,7 @@ import { Person, POSES, crawlPose, blendPose, L as LIMB, footDrop } from '../rig
 import { clamp, lerp, smooth } from '../engine/util.js';
 import { MOTION, LEG, amplify } from '../rigs/motion.js';
 import { Ragdoll } from '../rigs/ragdoll.js';
+import { speak } from './talk.js';
 
 export const HEIGHT = { stand: 170, crouch: 122, prone: 48 };
 // halfway to the ground: on one knee, leaning forward onto the hands
@@ -105,6 +106,7 @@ function idlePose(t) {
 
 export class Walker {
   constructor(level, outfit = 'sami', scale = 1) {
+    this.outfit = outfit;
     this.level = level;
     this.rig = new Person(outfit, scale);
     this.x = 0;
@@ -640,6 +642,8 @@ export class Walker {
     this.lastFinal = final;
     // a small thing done with his hands, over whatever he's doing (gestures.js)
     if (this.hands && this.hands.k > 0.001) final = blendPose(final, { ...final, ...this.hands.pose }, this.hands.k);
+    // and what talking does to them (talk.js)
+    if (this.speech) final = speak(final, this.speech, speed, !!this.arms || (this.hands?.k || 0) > 0.05 || (!!this.rig.prop && (this.rig.propHand ?? 'N') === 'N'));
     if (this.glance) final = { ...final, head: final.head + this.glance };
 
     const r = this.rig;
@@ -780,14 +784,20 @@ export class Walker {
       const ax = this.locks['ax' + s];
       this.locks['ax' + s] = foot[0];
       // (reaching out in front, it's planted where it first touches)
-      const back = ax == null || foot[0] - ax <= 0.02 || (foot[0] > 14 && lift <= 6) || (this.locks[s] != null && foot[0] > 14 && lift <= 6.5);
-      const down = lift <= 6.5 + smooth(150, 300, speed / sc) * 4 && back;
+      const back = ax == null || foot[0] - ax <= 0.02 || (foot[0] > 14 && lift <= 6) || (this.locks[s] != null && foot[0] > 14 && lift <= 6.5) || (speed / sc > 170 && lift <= 4.4 && foot[0] > -8);
+      let down = lift <= 6.5 + smooth(150, 300, speed / sc) * 4 && back;
+      // pushed off: once the body has gone further over it than the leg can
+      // reach, the foot leaves the ground rather than being dragged along it
+      if (!down) this.locks['off' + s] = false;
+      const off = this.locks['off' + s];
+      if (off) down = false;
       const wx = this.x + foot[0] * this.f * sc;
       // the ground under this foot, relative to where the body stands
       const gy = this.level.groundAt(wx, this.y - 60);
       const dG = clamp((gy - this.y) / sc, -30, 12);
       let tx = foot[0];
       let ty = foot[1] + (down ? dG : Math.min(0, dG));
+      if (off) ty = Math.min(ty, h - footDrop(shin) - 9);
       const lock = this.locks[s];
       if (down && speed > 4) {
         if (lock == null) this.locks[s] = wx;
@@ -816,7 +826,10 @@ export class Walker {
         tx *= max / d;
         ty *= max / d;
         d = max;
-        if (this.locks[s] != null) this.locks[s] = this.x + tx * this.f * sc;
+        if (this.locks[s] != null) {
+          this.locks[s] = this.x + tx * this.f * sc;
+          if (tx < 0 && speed / sc > 190) this.locks['off' + s] = true;
+        }
       }
       this.locks['last' + s] = { tx, ty };
       const phi = Math.atan2(tx, ty);

@@ -510,6 +510,7 @@ export const ACT3V = {
     g.runner.run(g.walkNpc(father, EID_DOOR_X + 90, { speedScale: 0.6 }));
     yield () => father.goal === null;
     g.sound.cloth();
+    g.sound.door(0.2);
     yield* tween(g, 'eidDoor', 1, 0.7);
     const neighbour = actor(g, 'man3', EID_DOOR_X + 10, { f: 1, pose: { ...POSES.stand, armN: 1.3, foreN: 1.7 } }); // a tray of baklava
     g.camOverride = { x: EID_DOOR_X + 300, y: -170, view: 1000 };
@@ -523,6 +524,7 @@ export const ACT3V = {
     yield 2.6;
     neighbour.visible = false;
     yield* tween(g, 'eidDoor', 0, 0.6);
+    g.sound.door(0.2, { shut: true });
     yield 0.8;
     // but he remembers her hand on his arm
     g.sound.setMuffle(0.8, 2);
@@ -714,6 +716,7 @@ export const ACT3V = {
     yield* fadeTo(g, 0, 1);
     g.sound.cloth();
     yield* tween(g, 'kitchenDoor', 1, 0.9);
+    g.sound.door(0.24, { shut: true });
     g.sound.noise({ dur: 0.12, freq: 240, q: 1.2, vol: 0.4, type: 'lowpass' }); // the door shut
     yield 1;
     g.runner.run(g.walkNpc(father, kc + 30, { speedScale: 0.5 }));

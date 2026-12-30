@@ -205,6 +205,7 @@ export const ACT3W = {
     g.camOverride = { x: X3.basement + 10, y: -70, view: 720 }; // the door, and Sami above it, whole
     // looking down the steps into the crack of light
     p.override = { ...POSES.stand, head: 0.42, torso: 0.06 };
+    g.sound.door(0.16);
     yield* tween(g, 'doorOpen', 1, 1.1);
     a.wedding?.set(1, 0.05);
     g.offer({ label: ['بارك لهم من بعيد', 'A hand on your heart'], at: () => [p.x + 30, p.y - 176], secs: 2.2, times: 2, pose: { armN: 0.75, foreN: 2.45, torso: 0.12, head: 0.3 }, mid: () => (g.state.blessed_wedding = true) });
@@ -217,6 +218,7 @@ export const ACT3W = {
     yield 0.6;
     g.sound.noise({ dur: 0.45, freq: 230, q: 0.8, vol: 0.16 });
     yield* tween(g, 'doorOpen', 0, 0.9);
+    g.sound.door(0.12, { shut: true });
     a.wedding?.set(0.55, 0.9);
     g.camOverride = null;
     yield 1.4;

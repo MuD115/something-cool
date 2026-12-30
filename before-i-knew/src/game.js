@@ -8,6 +8,7 @@ import { Level, Runner } from './world/level.js';
 import { Walker } from './world/walker.js';
 import { Effects } from './sets/effects.js';
 import { keyLabel } from './engine/input.js';
+import { Talk } from './world/talk.js';
 import { Gestures } from './engine/gestures.js';
 import { clamp, lerp, smooth } from './engine/util.js';
 import { writeSave } from './engine/save.js';
@@ -51,7 +52,7 @@ export class Game {
     this.player.onStep = (stance) => {
       const p = this.player;
       const surface = this.scene === 'stairwell' ? 'hollow' : this.surface?.(p.x) || 'grit';
-      this.sound.step(surface, stance === 'crouch' ? 0.13 : 0.18, { crouch: stance === 'crouch' });
+      this.sound.step(surface, stance === 'crouch' ? 0.13 : 0.18, { crouch: stance === 'crouch', pace: Math.abs(p.vx), shoe: p.rig.o?.footwear || 'shoe' });
       // running kicks up a little dust
       if (this.scene === 'street' && Math.abs(p.vx) > 240) this.effects.puff(p.x - p.f * 8, p.y - 2, 0.12, false);
     };
@@ -74,6 +75,7 @@ export class Game {
     this.gate = null;
     this.roaming = null; // a conversation he can walk about in
     this.still = false; // a scene that asks for complete stillness
+    this.talk = new Talk(this);
     this.gestures = new Gestures(this);
     this.autoWalk = null;
     this.fade = 0;
@@ -121,7 +123,7 @@ export class Game {
       if (!w.visible || w.depthK || this.scene !== 'street') return;
       const dx = Math.abs(w.x - this.player.x);
       if (dx > 700) return;
-      this.sound.step(this.surface?.(w.x) || 'grit', 0.11 * (1 - dx / 700) * (w.rig.scale || 1), { crouch: stance === 'crouch', pan: this.sound.panFor(w.x) });
+      this.sound.step(this.surface?.(w.x) || 'grit', 0.11 * (1 - dx / 700) * (w.rig.scale || 1), { crouch: stance === 'crouch', pan: this.sound.panFor(w.x), pace: Math.abs(w.vx), shoe: (w.rig.scale || 1) < 0.8 ? 'small' : w.rig.o?.footwear || 'shoe' });
     };
     Object.assign(w, opts.props || {});
     this.npcs.push(w);
@@ -213,6 +215,7 @@ export class Game {
       return this.text.float(line, d, style);
     }
     this.speechEnd = this.time + d;
+    this.talk.say(who, d, style);
     return this.text.say(who, line, d, style);
   }
 
@@ -440,6 +443,7 @@ export class Game {
   }
 
   snapCamera() {
+    this.leadF = this.player.f;
     this.lead = this.player.f * 110;
     const t = this.cameraTarget();
     Object.assign(this.cam, t);
@@ -617,6 +621,7 @@ export class Game {
     }
 
     this.gestures.update(dt);
+    this.talk.update(dt);
     const w0 = this.roaming?.who;
     if (w0 && !w0.brain && w0.goal == null && Math.abs(p.x - w0.x) > 24 && !w0.override?.seat) {
       const f = p.x > w0.x ? 1 : -1;
@@ -680,8 +685,14 @@ export class Game {
     // camera (and where sounds are placed from)
     // the camera leads where he's going, a little further when he runs, and
     // swings round gently when he turns
-    const wantLead = p.f * 110 + clamp((p.vx || 0) * 0.16, -70, 70);
-    this.lead = lerp(this.lead ?? wantLead, wantLead, 1 - Math.exp(-dt * 1.6));
+    // (once he's been turned round a moment: looking back isn't going back).
+    // While he's talking with someone it rests between the two of them.
+    if (p.f !== this.leadF) {
+      this.leadT = (this.leadT || 0) + dt;
+      if (this.leadT > 0.32 || Math.abs(p.vx || 0) > 150) this.leadF = p.f;
+    } else this.leadT = 0;
+    const wantLead = w0 ? clamp((w0.x - p.x) * 0.5, -170, 170) : (this.leadF ?? p.f) * 110 + clamp((p.vx || 0) * 0.16, -70, 70);
+    this.lead = lerp(this.lead ?? wantLead, wantLead, 1 - Math.exp(-dt * (this.speaking && !w0 ? 0.9 : 1.6)));
     let target = this.cameraTarget();
     const { look } = this.gestures;
     if (look.x || look.y) target = { ...target, x: target.x + look.x, y: (target.y ?? -205) + look.y, view: (target.view ?? 1300) * (1 - 0.24 * (this.gestures.zoom || 0)) };

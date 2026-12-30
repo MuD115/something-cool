@@ -375,10 +375,11 @@ export const ACT1 = {
       p.f = 1;
       old.f = -1;
       old.override = { ...POSES.stand, torso: 0.1 };
-      g.offer({ label: ['ارفع الغالون', 'Lift the jug'], at: [X.oldMan + 20, -60], pose: { torso: 0.55, head: 0.2, armN: 0.35, foreN: 0.35, armF: 0.3, foreF: 0.4 }, secs: 1.4, mid: () => g.sound.slosh() });
+      g.offer({ label: ['ارفع الغالون', 'Lift the jug'], at: [X.oldMan + 20, -60], pose: { torso: 0.55, head: 0.2, armN: 0.35, foreN: 0.35, armF: 0.3, foreF: 0.4 }, secs: 1.4, mid: () => g.sound.jug() });
       yield* g.say(OLD, ['الله يخلّيك يا ابني...', 'God bless you, son...']);
       yield GAP;
       // take one jug; he takes the other
+      g.sound.jug(0.24);
       g.a.cansOnGround = 0;
       p.carry = true;
       p.rig.prop = (c, hand) => jerryCan(c, hand[0], hand[1] + 44, 0.95);
