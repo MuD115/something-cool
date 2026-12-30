@@ -14,6 +14,7 @@
 // Visions are warm, a touch over-saturated, with the bloom up and a faint
 // soft vignette; g.a.dreamK (0..1) pushes that further.
 
+import { stoneFace } from './rooms.js';
 import { canopy, vineLeaf, leafVeins, drawCrown } from './foliage.js';
 import { lerp, clamp, rng, smooth, mixc, hex, noise1 } from '../engine/util.js';
 import { extrudePoly, extrudeRect } from './depth.js';
@@ -2251,6 +2252,7 @@ function shopFacade(spec, idx) {
       c.fillStyle = 'rgba(80,60,40,0.06)';
       c.fillRect(rg() * w, -H, 2 + rg() * 8, H);
     }
+    stoneFace(c, 0, -H, w, H, { seed: 500 + idx, course: idx % 2 ? 24 : 30, block: idx % 2 ? 50 : 64, band: idx % 3 === 2 ? 3 : 0, wear: 0.7, ink: 1.8 });
     // the ground floor: dressed stone pilasters either side, cornice above
     c.fillStyle = shadeHex(wall, 0.92);
     c.fillRect(0, -FACADE_Y0, w, FACADE_Y0);

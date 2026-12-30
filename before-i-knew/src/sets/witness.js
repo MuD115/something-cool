@@ -17,6 +17,8 @@
 // here draws a person: the story spawns the rigs, and this set only lights
 // them and throws their shadows.
 
+import { roomWall, tone } from './rooms.js';
+import { onceImage } from './architecture.js';
 import { lerp, clamp, rng, mixc } from '../engine/util.js';
 import * as T from './town.js';
 import { horizon, rgbOf } from './horizon.js';
@@ -2193,7 +2195,47 @@ export function drawUmSaidRoom(R, g, { t = 0, bag = 0 } = {}) {
     c.lineTo(RC - 56, top + 170);
     c.stroke();
   });
-  R.surface((c) => c.rect(x0, top, w, h), 'plaster', { scale: 1.3, seed: 8, alpha: 0.8 });
+  roomWall(R, 'umSaid', {
+    x0, x1, top, seed: 44, wall: '#7d6852', wear: 2.6, cornice: null, skirt: '#3a2e24', skirtH: 9, ends: 0.4,
+    dado: { h: 108, kind: 'oil', color: '#3f5a48', line: '#8f9a82' },
+    lights: [{ x: DOOR.x, y: -120, r: 260, rgb: '255,176,96', a: 0.2 }], sockets: [RC + 108],
+  });
+  // damp, up from the lane; plaster gone to the block by the window
+  R.paint((c) =>
+    onceImage(c, 'umSaid-damp', [x0, top, w, h], (cc) => {
+      const q = rng(405);
+      for (let i = 0; i < 9; i++) {
+        const dx = x0 + 40 + q() * (w - 80);
+        const dr = 40 + q() * 70;
+        const dg = cc.createRadialGradient(dx, -108 - q() * 20, 4, dx, -110, dr);
+        dg.addColorStop(0, 'rgba(34,24,16,0.26)');
+        dg.addColorStop(0.8, 'rgba(34,24,16,0.12)');
+        dg.addColorStop(1, 'rgba(34,24,16,0)');
+        cc.fillStyle = dg;
+        cc.fillRect(dx - dr, -110 - dr, dr * 2, dr * 2);
+      }
+      const bx = RC + 292;
+      const by = -196;
+      cc.save();
+      cc.beginPath();
+      for (let k = 0; k < 22; k++) {
+        const a = (k / 22) * Math.PI * 2;
+        cc.lineTo(bx + Math.cos(a) * (32 + q() * 14), by + Math.sin(a) * (24 + q() * 12));
+      }
+      cc.closePath();
+      cc.fillStyle = '#4c4238';
+      cc.fill();
+      cc.clip();
+      for (let r = 0; r < 5; r++) for (let k = 0; k < 4; k++) {
+        cc.fillStyle = tone('#7c7060', 0.8 + q() * 0.3);
+        cc.fillRect(bx - 56 + k * 30 - (r % 2) * 15, by - 40 + r * 17, 28, 15);
+      }
+      cc.fillStyle = 'rgba(10,6,4,0.35)';
+      cc.fillRect(bx - 60, by - 44, 120, 14);
+      cc.restore();
+    }),
+  );
+  R.surface((c) => c.rect(x0, top, w, h), 'plaster', { scale: 1.3, seed: 8, alpha: 0.5 });
   // the floor's surface: old tiles, in a worn pattern, seen as a band at the foot
   R.surface((c) => c.rect(x0, 0, w, 40), 'pavers', { scale: 0.5, seed: 3, alpha: 0.7 });
 

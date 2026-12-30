@@ -12,11 +12,12 @@
 // People are not drawn here: the story spawns them as rigs. World units, the
 // ground at y = 0, up is negative; 1 unit is about a centimetre.
 
+import { roomWall, roomFloor, stoneFace, airCon, palm, tone } from './rooms.js';
 import { garland } from '../story/echoes.js';
 import { clamp, lerp, smooth, rng, mixc, hex, TAU } from '../engine/util.js';
 import * as T from './town.js';
 import { canopy } from './foliage.js';
-import { alleyImage } from './architecture.js';
+import { alleyImage, onceImage } from './architecture.js';
 import { deepScenery } from '../engine/dof.js';
 import { horizon, rgbOf } from './horizon.js';
 import { extrudePoly, extrudeRect } from './depth.js';
@@ -1001,7 +1002,12 @@ export function drawLecture(R, g, { t = g.time } = {}) {
     c.fillStyle = 'rgba(110,90,60,0.08)';
     for (let i = 0; i < 14; i++) c.fillRect(x0 + r() * (x1 - x0), CEIL + r() * 80, 20 + r() * 60, 30 + r() * 80);
   });
-  R.surface((c) => c.rect(x0, CEIL, x1 - x0, -CEIL), 'plaster', { scale: 1.3, seed: 11, alpha: 0.45 });
+  roomWall(R, 'lecture', {
+    x0, x1, top: CEIL, seed: 11, wall: '#dfd0ae', wear: 0.9, cornice: '#c1b392', skirt: null, ends: 0.22,
+    dado: { h: 104, kind: 'oil', color: '#6f8a74', line: '#93ab94' },
+    lights: [-392, -262, -132, -2].map((wx) => ({ x: LC + wx, y: -210, r: 170, rgb: '255,242,206', a: 0.2 })), sockets: [LC + 170],
+  });
+  R.surface((c) => c.rect(x0, CEIL, x1 - x0, -CEIL), 'plaster', { scale: 1.3, seed: 11, alpha: 0.3 });
 
   // ---- windows: tall, steel-framed, the day outside -------------------------
   const wins = [-440, -310, -180, -50];
@@ -1182,11 +1188,53 @@ export function drawLecture(R, g, { t = g.time } = {}) {
     c.fillStyle = 'rgba(0,0,0,0.12)';
     for (const [h, a] of TIERS.slice(1)) c.fillRect(a, -h + 4, 5, 28);
   });
+  // the hall's side of the steps: boards in frames, the varnish gone at the foot
+  R.paint((c) =>
+    onceImage(c, 'lecture-tiers', [x0, -132, x1 - x0, 204], (cc) => {
+      const q = rng(47);
+      for (const [h, a, b] of TIERS) {
+        const top = -h + 7;
+        const g = cc.createLinearGradient(0, top, 0, 70);
+        g.addColorStop(0, '#94703f');
+        g.addColorStop(1, '#4f3a22');
+        cc.fillStyle = g;
+        cc.fillRect(a, top, b - a, 70 - top);
+        for (let x = a; x < b; x += 13) {
+          cc.fillStyle = tone(q() < 0.5 ? '#b08a54' : '#3a2814', 1, 0.06 + q() * 0.14);
+          cc.fillRect(x, top, 13, 70 - top);
+          cc.fillStyle = 'rgba(30,18,8,0.4)';
+          cc.fillRect(x, top, 1.2, 70 - top);
+          cc.strokeStyle = 'rgba(40,24,10,0.2)';
+          cc.lineWidth = 0.8;
+          cc.beginPath();
+          cc.moveTo(x + 4 + q() * 5, top);
+          cc.bezierCurveTo(x + q() * 12, top + 40, x + q() * 12, top + 70, x + 4 + q() * 5, 70);
+          cc.stroke();
+        }
+        // the string under each tread, and a post at each step
+        cc.fillStyle = '#6d4d2a';
+        cc.fillRect(a, top, b - a, 9);
+        cc.fillStyle = 'rgba(255,226,170,0.32)';
+        cc.fillRect(a, top, b - a, 1.4);
+        cc.fillStyle = 'rgba(24,14,6,0.4)';
+        cc.fillRect(a, top + 9, b - a, 4);
+        cc.fillStyle = '#5f4224';
+        cc.fillRect(b - 9, top, 9, 70 - top);
+        cc.fillStyle = 'rgba(255,226,170,0.2)';
+        cc.fillRect(b - 9, top, 1.2, 70 - top);
+      }
+      const f = cc.createLinearGradient(0, -20, 0, 72);
+      f.addColorStop(0, 'rgba(20,12,6,0)');
+      f.addColorStop(1, 'rgba(20,12,6,0.6)');
+      cc.fillStyle = f;
+      cc.fillRect(x0, -20, x1 - x0, 92);
+    }),
+  );
   R.surface((c) => {
     c.moveTo(...cut[0]);
     for (const p of cut.slice(1)) c.lineTo(...p);
     c.closePath();
-  }, 'concrete', { scale: 1.1, seed: 4, alpha: 0.5 });
+  }, 'concrete', { scale: 1.1, seed: 4, alpha: 0.12 });
 
   // ---- chairs and bench-desks, back row first ------------------------------
   const SEAT_ROWS = [[8, 9], [6, 7], [4, 5], [0, 1], [2, 3]]; // seats of the tiers, from the back to the front
@@ -1455,6 +1503,14 @@ function shopFace(spec, idx) {
       c.fillStyle = 'rgba(120,90,50,0.07)';
       c.fillRect(r() * w, top + r() * (-top), 20 + r() * 50, 12 + r() * 40);
     }
+    stoneFace(c, 0, top, w, -top, { seed: 300 + idx, course: idx % 2 ? 20 : 26, block: idx % 2 ? 44 : 58, band: idx % 3 === 1 ? 4 : 0, wear: 0.8, ink: 1.9 });
+    {
+      const sh = c.createLinearGradient(0, top, 0, top + 24);
+      sh.addColorStop(0, 'rgba(60,40,24,0.4)');
+      sh.addColorStop(1, 'rgba(60,40,24,0)');
+      c.fillStyle = sh;
+      c.fillRect(0, top, w, 24);
+    }
     extrudeRect(c, -6, top - 10, w + 12, 12, 14, { color: shadeHex(spec.wall, 0.92) });
     c.fillStyle = shadeHex(spec.wall, 0.96);
     c.fillRect(-6, top - 10, w + 12, 12);
@@ -1521,6 +1577,12 @@ function shopFace(spec, idx) {
           c.fillStyle = 'rgba(240,230,205,0.75)';
           c.fillRect(wx + 3, fy + 42, 17, 50);
         }
+        // the sill, and what's under it
+        c.fillStyle = shadeHex(spec.wall, 1.06);
+        c.fillRect(wx - 9, fy + 96, 64, 6);
+        c.fillStyle = 'rgba(50,34,20,0.32)';
+        c.fillRect(wx - 7, fy + 102, 60, 3.5);
+        if ((idx * 3 + i * 5 + f) % 4 === 1) airCon(c, wx + 2, fy + 110);
       }
       if (f === 0 && spec.floors > 2) {
         // a balcony: slab, iron rail 92 high, laundry or a pot of basil
@@ -1745,8 +1807,7 @@ function cafeFace() {
     extrudeRect(c, 0, -H, w, H, 24, { color: '#e0cfa6' });
     c.fillStyle = '#e0cfa6';
     c.fillRect(0, -H, w, H);
-    c.fillStyle = 'rgba(255,255,255,0.12)';
-    for (let y = -H + 10; y < -215; y += 22) c.fillRect(0, y, w, 1.2);
+    stoneFace(c, 0, -H, w, H, { seed: 340, course: 22, block: 52, band: 4, wear: 0.7, ink: 1.9 });
     extrudeRect(c, -8, -H - 10, w + 16, 14, 16, { color: '#cdb98c' });
     c.fillStyle = '#d4c094';
     c.fillRect(-8, -H - 10, w + 16, 14);
@@ -2277,24 +2338,7 @@ function facultyBehind(R, wp, cam, t = 0) {
       }
       // palms
       for (const px of [bx - 78, bx - 176, bx + 590]) {
-        c.strokeStyle = '#6a5a3e';
-        c.lineWidth = 7;
-        c.beginPath();
-        c.moveTo(px, 0);
-        c.quadraticCurveTo(px + 8, -140, px + 2, -250);
-        c.stroke();
-        c.strokeStyle = '#4a7a30';
-        c.lineWidth = 3;
-        c.save();
-        A.lean(c, px + 2, -250, t, px * 0.01, 0.05);
-        for (let i = 0; i < 9; i++) {
-          const a = -Math.PI + (i / 8) * Math.PI + Math.sin(t * 1.5 + i * 0.9 + px) * 0.04;
-          c.beginPath();
-          c.moveTo(px + 2, -250);
-          c.quadraticCurveTo(px + 2 + Math.cos(a) * 30, -250 + Math.sin(a) * 30 - 8, px + 2 + Math.cos(a) * 58, -250 + Math.sin(a) * 40 + 24);
-          c.stroke();
-        }
-        c.restore();
+        palm(c, px, 262, 3 + Math.round(px) % 3, A.windAt(t, px, px * 0.01) * 0.05);
       }
     }, 0.9),
   );
@@ -2485,7 +2529,7 @@ export function drawCampus(R, g, { t = g.time, dissolve = 0 } = {}) {
     R.paint((c) => {
       const mx = CC * 0.12 - 140;
       const base = 60;
-      c.fillStyle = mh('#b7b3a6', '#2a180c', smooth(0.1, 0.9, d));
+      c.fillStyle = mh('#8b93a2', '#2a180c', smooth(0.1, 0.9, d));
       c.beginPath();
       c.moveTo(mx - 1100, base);
       for (let i = 0; i <= 60; i++) {
@@ -2499,12 +2543,12 @@ export function drawCampus(R, g, { t = g.time, dissolve = 0 } = {}) {
         const u = 0.15 + rq() * 0.7;
         const top = base - 40 - 190 * Math.exp(-(((u - 0.4) * 3.1) ** 2)) - 90 * Math.exp(-(((u - 0.68) * 4.4) ** 2));
         const y = base - (base - top) * rq() * 0.55;
-        c.fillStyle = mh(rq() < 0.5 ? '#cfc9b8' : '#a49f92', '#241408', smooth(0.1, 0.9, d));
+        c.fillStyle = mh(rq() < 0.5 ? '#c3bfb4' : '#767f90', '#241408', smooth(0.1, 0.9, d));
         c.fillRect(mx - 1100 + u * 2200, y, 5 + rq() * 7, 4 + rq() * 6);
       }
     });
     R.layer(1);
-    T.skyline(R, { depth: 0.3, y: 40, color: mh('#a7adb2', '#1e1008', smooth(0.1, 0.9, d)), seed: 14, haze: [mh('#d9dccf', '#4a2810', d), 0.3], x0: CC * 0.3 - 1800, x1: CC * 0.3 + 1800, minarets: [CC * 0.3 - 500, CC * 0.3 + 380] });
+    T.skyline(R, { depth: 0.3, y: 40, color: mh('#8d98a6', '#1e1008', smooth(0.1, 0.9, d)), seed: 14, haze: [mh('#d9dccf', '#4a2810', d), 0.3], x0: CC * 0.3 - 1800, x1: CC * 0.3 + 1800, minarets: [CC * 0.3 - 500, CC * 0.3 + 380] });
   }
 
   // ---- the ground: pavement, a striped kerb, the road ----------------------------
@@ -3073,7 +3117,13 @@ export function drawUmAhmad(R, g, { t = g.time, light = 0, shirt = 0 } = {}) {
     c.fillStyle = 'rgba(60,44,26,0.28)';
     for (let y = 18; y < 80; y += 20) c.fillRect(x0, y, x1 - x0, 1);
   });
-  R.surface((c) => c.rect(x0, ceil - 20, x1 - x0, -ceil + 20 - 98), 'plaster', { scale: 1.4, seed: 8, alpha: 0.35 });
+  roomWall(R, 'umAhmad', {
+    x0, x1, top: ceil, seed: 8, wall: '#b9ae8e', wear: 0.9, cornice: '#e0d8c0', frieze: 'rgba(120,128,100,0.3)',
+    dado: { h: 96, kind: 'oil', color: '#9aab95', line: '#c2cfbb' }, skirt: '#74634a', skirtH: 10,
+    lights: [{ x: WIN.x + 56, y: WIN.y + 90, r: 300, rgb: '255,206,130', a: 0.22 }], sockets: [UC + 62], switches: [UC - 288],
+  });
+  roomFloor(R, 'umAhmad', { x0, x1, depth: 80, cx: UC, kind: 'cement', size: 48, pal: ['#b3a484', '#86785e', '#6f7d6c'], seed: 9, lights: [{ x: WIN.x + 40, w: 112, rgb: '255,206,130', a: 0.3, lean: -0.9 }] });
+  R.surface((c) => c.rect(x0, ceil - 20, x1 - x0, -ceil + 20 - 98), 'plaster', { scale: 1.4, seed: 8, alpha: 0.25 });
 
   // ---- the west window: the day outside, shutters back, curtains tied -------
   const W = WIN;

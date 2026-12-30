@@ -270,7 +270,7 @@ export function addChalkMan(g, x) {
       g.a.counted = true;
       echo('chalk');
       w.override = null;
-      g.roam(x - 260, x - 62, { who: w });
+      g.roam(x - 135, x - 62, { who: w }); // (short of the first lane)
       g.offer({ label: ['مرّر يدك على العلامات', 'Run a hand over the marks'], secs: 2.2, times: Infinity, pose: (k, t) => ({ armN: 1.85 + Math.sin(t * 2) * 0.2, foreN: 2.0, head: -0.05 }), on: () => g.sound.noise({ dur: 0.8, freq: 2200, q: 0.7, vol: 0.02 }) });
       yield* talk(g, ['chalk_1', 'chalk_2', 'chalk_3', 'chalk_4', 'chalk_5', 'chalk_6']);
       w.f = 1;

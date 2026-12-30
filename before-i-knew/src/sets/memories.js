@@ -20,6 +20,8 @@ import { MEM, DUMPSTER_X } from '../story/act3v-map.js';
 import { rng, clamp, lerp, smooth, mixc } from '../engine/util.js';
 import { extrudeRect, extrudePoly } from './depth.js';
 import * as T from './town.js';
+import { roomWall, roomFloor, stoneFace, airCon, doorCase } from './rooms.js';
+import { onceImage, windowFrame } from './architecture.js';
 
 const TAU = Math.PI * 2;
 const ARABIC = '"Aref Ruqaa", "Noto Naskh Arabic", serif';
@@ -212,8 +214,13 @@ export function drawEid(R, g, { t = 0, door } = {}) {
       c.fill();
     }
   });
-  textured(R, E_L, E_CEIL, E_R - E_L, -E_CEIL - 116, 'plaster', 31, 0.55);
-  tiledFloor(R, E_L - 200, E_R + 200, 300, 33, ['#c9b48f', '#8c5f4a', '#3f5d66']);
+  roomWall(R, 'eid', {
+    x0: E_L, x1: E_R, top: E_CEIL, seed: 31, wall: '#cfb48a', wear: 0.6, cornice: '#ead7b2', dentils: true, frieze: 'rgba(150,92,52,0.34)',
+    dado: { h: 112, kind: 'panel', color: '#a67a55', line: '#ecd9b6' }, skirt: '#6b452b', skirtH: 14,
+    lights: [{ x: E0 + 140, y: -220, r: 330, rgb: '255,226,160', a: 0.3 }], sockets: [E0 - 452], switches: [EID_DOOR_X + 78],
+  });
+  textured(R, E_L, E_CEIL, E_R - E_L, -E_CEIL - 116, 'plaster', 31, 0.35);
+  roomFloor(R, 'eid', { x0: E_L - 200, x1: E_R + 200, cx: E0, kind: 'cement', size: 46, pal: ['#c9b48f', '#8c5f4a', '#3f5d66'], seed: 33, lights: [{ x: E0 + 140, w: 124, rgb: '255,226,160', a: 0.3, lean: -0.7 }] });
 
   // ---- the front door at the left end, shut; light under it
   const dx = EID_DOOR_X;
@@ -222,6 +229,7 @@ export function drawEid(R, g, { t = 0, door } = {}) {
     extrudeRect(c, dx - 62, -222, 124, 222, 10, { color: '#e6d3ae' });
     c.fillStyle = '#e6d3ae';
     c.fillRect(dx - 62, -222, 124, 222);
+    doorCase(c, dx, 100, 208, { color: '#e6d3ae' });
     c.fillStyle = '#5b3a24';
     c.fillRect(dx - 50, -208, 100, 208);
   });
@@ -878,7 +886,8 @@ function mosque(R, t) {
     c.fillRect(x0 - 6, -H - 10, x1 - x0 + 12, 12);
     for (let x = x0; x < x1; x += 28) c.fillRect(x, -H - 24, 16, 14);
   });
-  R.surface((c) => c.rect(x0, -H, x1 - x0, H), 'limestone', { seed: 52, alpha: 0.5 });
+  R.surface((c) => c.rect(x0, -H, x1 - x0, H), 'limestone', { seed: 52, alpha: 0.4 });
+  R.paint((c) => onceImage(c, 'mosque-stone', [x0, -H, x1 - x0, H], (cc) => stoneFace(cc, x0, -H, x1 - x0, H, { seed: 52, course: 22, block: 62, wear: 0.8, ink: 1.5 })));
   // the dome behind the parapet
   R.cast((c) => {
     const dx = x0 + 240;
@@ -1081,7 +1090,27 @@ function buildingFront(R, i, t, scatter) {
     c.fillStyle = T.shade(col, 1.08);
     c.fillRect(x - 4, top - 12, w + 8, 3);
   });
-  R.surface((c) => c.rect(x, top, w, -top), 'plaster', { seed: 90 + i, alpha: 0.45 });
+  R.surface((c) => c.rect(x, top, w, -top), 'plaster', { seed: 90 + i, alpha: 0.35 });
+  R.paint((c) =>
+    onceImage(c, `protest-front-${i}`, [x - 6, top - 2, w + 12, 2 - top], (cc) => {
+      stoneFace(cc, x, top, w, -top, { seed: 90 + i, course: i % 2 ? 24 : 30, block: i % 2 ? 50 : 64, band: i % 3 === 0 ? 3 : 0, ink: 2 });
+      // the parapet's shadow; quoins at the corners
+      const sh = cc.createLinearGradient(0, top, 0, top + 26);
+      sh.addColorStop(0, 'rgba(60,40,24,0.42)');
+      sh.addColorStop(1, 'rgba(60,40,24,0)');
+      cc.fillStyle = sh;
+      cc.fillRect(x, top, w, 26);
+      for (let y = -24, k = 0; y > top; y -= 24, k++) {
+        const qw = k % 2 ? 15 : 24;
+        for (const qx of [x, x + w - qw]) {
+          cc.fillStyle = T.shade(col, 1.12);
+          cc.fillRect(qx, y, qw, 23);
+          cc.fillStyle = 'rgba(70,48,28,0.3)';
+          cc.fillRect(qx, y + 22, qw, 1.4);
+        }
+      }
+    }),
+  );
   // roof clutter: a tank on a stand, a satellite dish
   R.cast((c) => {
     if (i % 2 === 0) {
@@ -1188,6 +1217,22 @@ function buildingFront(R, i, t, scatter) {
           c.beginPath();
           archPath(c, wx - 37, wx + 37, fy - 193, fy - 86, 32);
           c.fill();
+          // the glass, with the sky in it, and its casements
+          c.save();
+          c.clip();
+          const gl = c.createLinearGradient(wx - 37, fy - 193, wx + 37, fy - 86);
+          gl.addColorStop(0, 'rgba(176,200,214,0.62)');
+          gl.addColorStop(0.55, 'rgba(120,130,132,0.3)');
+          gl.addColorStop(1, 'rgba(60,54,50,0.1)');
+          c.fillStyle = gl;
+          c.fillRect(wx - 37, fy - 193, 74, 107);
+          windowFrame(c, [wx - 37, fy - 193, 74, 107], ['#8a7458', '#dcd2ba', '#5e7468'][(i + k) % 3], { transom: 0.36 });
+          c.restore();
+          c.fillStyle = '#d9caa6';
+          c.fillRect(wx - 48, fy - 80, 96, 6);
+          c.fillStyle = 'rgba(50,34,20,0.34)';
+          c.fillRect(wx - 46, fy - 74, 92, 4);
+          if ((i + k * 2 + f) % 3 === 1) airCon(c, wx - 21, fy - 58);
           c.fillStyle = '#6a8a7a';
           c.fillRect(wx + 39, fy - 190, 22, 100);
           c.fillStyle = 'rgba(0,0,0,0.18)';
@@ -1765,7 +1810,12 @@ export function drawSchool(R, g, { t = 0 } = {}) {
     c.fillRect(S_L - 200, -S_H - 20, 200, S_H + 20);
     c.fillRect(S_R, -S_H - 20, 200, S_H + 20);
   });
-  textured(R, S_L, -S_H, S_R - S_L, S_H - 134, 'plaster', 61, 0.5);
+  roomWall(R, 'school', {
+    x0: S_L, x1: S_R, top: -S_H, seed: 61, wall: '#ddd5b4', wear: 1.3, cornice: '#c8c0a0',
+    dado: { h: 130, kind: 'oil', color: '#62806e', line: '#ece6cb' }, skirt: '#46564c', skirtH: 11,
+    lights: [{ x: S0 + 420, y: -220, r: 420, rgb: '255,246,214', a: 0.24 }], sockets: [S0 + 262], switches: [S0 - 372],
+  });
+  textured(R, S_L, -S_H, S_R - S_L, S_H - 134, 'plaster', 61, 0.35);
   R.paint((c) => {
     // floor: worn grey terrazzo flags, scuffed
     c.fillStyle = '#9b9384';
@@ -1785,6 +1835,7 @@ export function drawSchool(R, g, { t = 0 } = {}) {
     c.fillStyle = sh;
     c.fillRect(S_L - 200, 0, S_R - S_L + 400, 36);
   });
+  roomFloor(R, 'school', { x0: S_L - 200, x1: S_R + 200, cx: S0, kind: 'terrazzo', size: 58, pal: ['#9b9384', '#8d8678', '#7a6a58'], seed: 62, wear: 1.4, lights: [{ x: S0 + 350, w: 100, rgb: '255,240,200', a: 0.2, lean: -1.1 }, { x: S0 + 500, w: 100, rgb: '255,240,200', a: 0.2, lean: -1.1 }] });
 
   // ---- the board, its tray and a lesson in chalk
   const bx0 = S0 - 330;
@@ -2126,7 +2177,13 @@ export function drawKitchen(R, g, { t = 0, door } = {}) {
     c.fillStyle = sh;
     c.fillRect(K_L - 200, 0, K_R - K_L + 400, 34);
   });
-  textured(R, K_L, -K_H, K_R - K_L, K_H - 140, 'plaster', 81, 0.5);
+  roomWall(R, 'kitchen', {
+    x0: K_L, x1: K_R, top: -K_H, seed: 81, wall: '#d2bd88', wear: 0.8, cornice: '#ead9a8',
+    dado: { h: 140, kind: 'tile', color: '#e6dcc2', size: 20, border: 20, band: '#35566e', motif: '#5a82a0' }, skirt: null,
+    lights: [{ x: K0 + 140, y: -210, r: 300, rgb: '255,224,150', a: 0.32 }], switches: [KITCHEN_DOOR_X + 62], ends: 0.28,
+  });
+  textured(R, K_L, -K_H, K_R - K_L, K_H - 140, 'plaster', 81, 0.35);
+  roomFloor(R, 'kitchen', { x0: K_L - 200, x1: K_R + 200, cx: K0, depth: 160, kind: 'check', size: 38, pal: ['#a89476', '#7c6a54'], seed: 82, lights: [{ x: K0 + 140, w: 110, rgb: '255,224,150', a: 0.3, lean: -0.7 }] });
 
   // ---- the door, left, hinged on its left: open to a dim hall, or shut
   const dx = KITCHEN_DOOR_X;
@@ -2135,6 +2192,7 @@ export function drawKitchen(R, g, { t = 0, door } = {}) {
   R.paint((c) => {
     c.fillStyle = '#efe0b8';
     c.fillRect(dx - dw / 2 - 8, -dh - 8, dw + 16, dh + 8); // architrave
+    doorCase(c, dx, dw, dh, { color: '#efe0b8', t: 11 });
     c.fillStyle = '#2a211a'; // the hall beyond
     c.fillRect(dx - dw / 2, -dh, dw, dh);
     const hg = c.createLinearGradient(dx - dw / 2, 0, dx + dw / 2, 0);

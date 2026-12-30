@@ -78,8 +78,8 @@ export const ACT2R = {
     // the quarter's people keep to the sheltered stretches between the lanes
     populate(g, [
       ['cook', 560, { f: 1 }],
-      ['tap', 1880, { f: -1 }],
-      ['generator', 2020, { f: 1 }],
+      ['tap', 1930, { f: -1 }],
+      ['generator', 2070, { f: 1 }],
       ['hammer', 4120, { f: -1 }],
       ['chat', 4300, { f: 1 }],
     ]);
@@ -106,7 +106,7 @@ export const ACT2R = {
     abu.visible = false;
     Object.assign(g, { tyreMan, medic, guard, abu });
     if (cp === 'south') addEchoes(g, 'act2', { x: 730 });
-    if (cp !== 'front') addChalkMan(g, 1700);
+    if (cp !== 'front') addChalkMan(g, 1745);
 
     // --- the collapsed wall: only a crawl gets under it ---
     L.ceiling(X.crawl[0], X.crawl[1], -58);
