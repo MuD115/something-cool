@@ -1228,7 +1228,7 @@ export const ACT1 = {
       g.npc('man3', X.olive + 206, { f: -1 }),
     ];
     // a woman sits on the kerb, her face in her hands
-    people[0].override = { ...POSES.kerb, head: 0.8, armN: 1.3, foreN: 2.7, armF: 1.2, foreF: 2.6 };
+    people[0].override = { ...POSES.kerb, torso: 0.36, head: 0.62, armN: 1.2, foreN: 3.24, armF: 1.1, foreF: 3.12 };
     people[1].override = { ...POSES.armsCrossed, head: 0.25 };
     people[2].override = { ...POSES.hands, head: 0.1 };
     // the man on the walkie-talkie sits on an upturned crate, radio to his ear

@@ -395,8 +395,9 @@ people walk, run, crouch and bend is motion-captured (below).
   - the ambience: a generator hum, pigeons, gusting wind that whistles through broken windows;
   - distant life, now and then: a dog, children far off, tin creaking, rubble settling, a
     door, a motorbike across town;
-  - footsteps in two parts (heel and toe), coloured by the ground and softer crouched; the
-    people around you have their own;
+  - footsteps in two parts (heel and toe), coloured by the ground, softer crouched, closer and
+    harder at a run, and different for a boot, a shoe, a sandal or a child; the people around you
+    have their own. Jugs, tools, doors and paper sound when they're handled;
   - gunfire in single shots and bursts with their echoes, mortar whistles and impacts, the
     airstrike's sub-bass, car alarms;
   - walkie-talkie static, and a low jet pass;
@@ -423,7 +424,20 @@ people walk, run, crouch and bend is motion-captured (below).
   meter boxes; a pavement, kerb and road seen in perspective; alleys running back between their own
   buildings; the blocks behind, paler with distance; trees and vines leaf by leaf. Each is drawn once
   into a canvas and reused, so the detail costs little per frame.
-- **Standing and moving** ([`src/world/walker.js`](src/world/walker.js)): walking feet lock to the ground
+- **Rooms you go into, and the places remembered** ([`src/sets/rooms.js`](src/sets/rooms.js)): plaster,
+  painted dados, cement and patterned tile floors, dressed stone, door cases, air conditioners and
+  palms, shared by the flats, the schoolrooms, the lecture hall and the streets of Damascus. They
+  are kept warmer and brighter than the present day.
+- **Things to do in a scene** ([`src/engine/gestures.js`](src/engine/gestures.js)): when the story holds
+  Sami still, left and right turn his head and the picture leans that way, and a scene can offer
+  one small thing to do with his hands. Nothing ever waits for it.
+- **What comes back** ([`src/story/echoes.js`](src/story/echoes.js)): small things done earlier (the
+  old man's water, the children, the garden, the wedding door, Maher's tea) return later in the
+  night, and each evening has one meeting off the main path. "Your story" lists them. They never
+  change which ending is reached.
+- **Talking** ([`src/world/talk.js`](src/world/talk.js)): whoever speaks moves their hands with it and
+  whoever listens nods, over any pose that leaves their arms free.
+- **Standing and moving** ([`src/world/walker.js`](src/world/walker.js)): walking and running feet lock to the ground
   they land on, and standing feet stay put until the pose needs one elsewhere, when it's picked up and set
   down. People who come to stand in the same place step apart (`spacing` in [`src/game.js`](src/game.js)).
 
@@ -433,13 +447,15 @@ people walk, run, crouch and bend is motion-captured (below).
 is no server to start.
 
 - `node tests/play.mjs` plays every path from the first walk to each of the five endings, every
-  combination of Act One's choices, and one run that skips every line. It fails on page errors, scenes
+  combination of Act One's choices, one run that skips every line and one that leaves every gesture alone. It fails on page errors, scenes
   that get stuck, spoken lines that are cut off and end cards out of order. `--smoke` starts each
   scene for a minute; `--build` tests the single file; `--only e2` picks runs by name.
 - `node tests/audit.mjs` watches how everyone moves as the story plays: feet that slide, people who jump
   from place to place, stand inside one another, walk backwards or turn on the spot, and Sami leaving the frame.
+- `node tests/agency.mjs` measures how much of each act leaves the player with nothing to do, and the
+  longest such stretch.
 - `node tests/controls.mjs` covers a gamepad on its own, the arrow keys on a choice, Skip, a script
-  that throws, and the prompts before a save is replaced.
+  that throws, the prompts before a save is replaced, and gestures by key, gamepad and touch.
 - `node tests/shots.mjs <folder>` takes pictures along the way (`--phone`, `--ar`).
 
 ## Acts and dialogue
@@ -450,7 +466,8 @@ is no server to start.
   the story state, as `script/act4.md`'s pseudocode does. [`src/main.js`](src/main.js) keeps a
   registry of them. The save names the act and its checkpoint.
 - **The dialogue** from Act Two on is data, in the `*-lines.js` file beside each act (for
-  example [`src/story/act2r-lines.js`](src/story/act2r-lines.js)), keyed by line. Every line is final: the scripts' own, and the short gameplay barks they
-  don't cover (the lanes, the near misses, the crawl, the landings), written to match. To change
+  example [`src/story/act2r-lines.js`](src/story/act2r-lines.js)), keyed by line. Every line there is final: the scripts' own, and the short gameplay barks they
+  don't cover (the lanes, the near misses, the crawl, the landings), written to match. The lines in
+  `echoes.js` are drafts, waiting for a native speaker's eye. To change
   one, edit its `ar` and `en`; no code changes are needed. A line made with the `d(…)` helper is
   marked as a draft, and the dialogue log tags it **[draft]**.

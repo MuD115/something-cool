@@ -143,41 +143,6 @@ function chair(c, x, { back = -108, col = '#5b3b26', arm = false } = {}) {
   c.fillRect(x + w / 2 - 5, -40, 5, 40);
 }
 
-function tiledFloor(R, x0, x1, y1, seed, pal) {
-  R.paint((c) => {
-    c.fillStyle = pal[0];
-    c.fillRect(x0, 0, x1 - x0, y1);
-    const s = 44;
-    const r = rng(seed);
-    for (let row = 0; row * 22 < y1; row++) {
-      const y = row * 22;
-      for (let x = Math.floor(x0 / s) * s; x < x1; x += s) {
-        const i = Math.round(x / s) + row;
-        const odd = i & 1;
-        c.fillStyle = odd ? pal[1] : pal[0];
-        c.fillRect(x, y, s, 22);
-        if (odd === 0 && row < 4) {
-          // an inlaid lozenge in the pale tiles
-          c.fillStyle = pal[2];
-          poly(c, [[x + s / 2, y + 3], [x + s / 2 + 10, y + 11], [x + s / 2, y + 19], [x + s / 2 - 10, y + 11]]);
-          c.fill();
-        }
-        c.fillStyle = `rgba(0,0,0,${0.04 + r() * 0.05})`;
-        c.fillRect(x, y, s, 22);
-      }
-    }
-    // grout
-    c.fillStyle = 'rgba(40,28,20,0.3)';
-    for (let row = 0; row * 22 < y1; row++) c.fillRect(x0, row * 22, x1 - x0, 1);
-    for (let x = Math.floor(x0 / s) * s; x < x1; x += s) c.fillRect(x, 0, 1, y1);
-    const sh = c.createLinearGradient(0, 0, 0, 40);
-    sh.addColorStop(0, 'rgba(30,18,10,0.35)');
-    sh.addColorStop(1, 'rgba(30,18,10,0)');
-    c.fillStyle = sh;
-    c.fillRect(x0, 0, x1 - x0, 40);
-  });
-}
-
 export function drawEid(R, g, { t = 0, door } = {}) {
   const open = clamp(door ?? g?.a?.eidDoor ?? 0); // 0 shut, 1 open
   const hush = g?.a?.hush || 0;
