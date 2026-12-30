@@ -689,6 +689,11 @@ export class Person {
     ctx.save();
     ctx.translate(hdx, hdy);
     ctx.rotate(ha);
+    if (this.headTurn) {
+      // looking back over his shoulder: the head comes round on the neck
+      const k = 1 - 2 * this.headTurn;
+      ctx.scale(Math.abs(k) < 0.45 ? (k < 0 ? -0.45 : 0.45) : k, 1);
+    }
     this.headSide(ctx, o, C);
     ctx.restore();
 

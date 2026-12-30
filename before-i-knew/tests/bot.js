@@ -3,10 +3,10 @@
 // it will go. Nothing here knows the script: it follows prompts, uses what
 // comes within reach, and turns round when it can't get any further.
 window.bot = {
-  begin({ picks = [], dt = 1 / 30, looks = true, skip = false } = {}) {
+  begin({ picks = [], dt = 1 / 30, looks = true, skip = false, patience = 150, gestures = true } = {}) {
     const G = window.game;
     const g = G.game;
-    Object.assign(this, { G, g, picks: [...picks], dt, looks, skip, held: new Set(), hits: new Set(), dir: 1, used: {}, cuts: [], stuck: null, stall: 0, lastX: 0, idle: 0, sig: '', visited: [], stanceT: 0, wait: 0, t: 0, choices: [] });
+    Object.assign(this, { G, g, picks: [...picks], dt, looks, skip, patience, gestures, held: new Set(), hits: new Set(), dir: 1, used: {}, cuts: [], stuck: null, stall: 0, lastX: 0, idle: 0, sig: '', visited: [], stanceT: 0, wait: 0, t: 0, choices: [] });
     G.input.held = (a) => this.held.has(a);
     G.input.hit = (a) => this.hits.has(a);
     G.input.busy = () => this.held.size > 0;
@@ -65,7 +65,17 @@ window.bot = {
       } else if (Math.floor(this.t * 2) !== Math.floor((this.t - dt) * 2)) hits.add('use');
     }
     if (a.writing) held.add('interact');
+    // a scene's own gesture: done now and then, unless told to leave them alone
+    if (this.gestures && g.gestures?.now && g.gestures.open && !g.gestures.doing && Math.floor(this.t / 2.5) !== Math.floor((this.t - dt) / 2.5)) hits.add('interact');
+    if (g.gestures?.doing?.o.hold) held.add('interact');
     if (g.locked) return;
+    // a conversation he can walk about in: to and fro, his own way forgotten
+    if (g.roaming) {
+      if (pr === 'right' || pr === 'left') held.add(pr);
+      else if (this.t % 7 < 1.2) held.add(this.t % 14 < 7 ? 'left' : 'right');
+      this.stall = 0;
+      return;
+    }
 
     // what's needed to fit under, or to stay out of a rifle's sight
     let want = 'stand';
@@ -138,7 +148,7 @@ window.bot = {
       const sig = `${at}|${Math.round(g.player.x / 60)}|${g.text.count}|${g.text.current?.[1]}|${g.a?.mem}|${g.promptInfo?.en}`;
       this.idle = sig === this.sig ? this.idle + dt : 0;
       this.sig = sig;
-      if (this.idle > 120) {
+      if (this.idle > this.patience) {
         this.stuck = this.where();
         return { stuck: this.stuck };
       }

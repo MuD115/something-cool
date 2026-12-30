@@ -7,6 +7,7 @@
 // Every line comes from act2r-lines.js by key. Prompts, objectives and
 // choice labels here are in Modern Standard Arabic.
 
+import { LIGHTER, JOURNAL_PAGES } from './act2w.js';
 import { addNotes, drawNotes } from './notes.js';
 import { lerp, clamp } from '../engine/util.js';
 import { POSES } from '../rigs/person.js';
@@ -279,6 +280,7 @@ export const ACT2R = {
     p.f = 1;
     yield 0.6;
     m.f = -1;
+    g.roam(X.medic - 260, X.medic - 40, { who: m });
     yield* talk(g, ['medic_1', 'medic_2', 'medic_3']);
     // he drops the cigarette and steps on it
     m.rig.prop = null;
@@ -309,6 +311,8 @@ export const ACT2R = {
     p.override = { ...POSES.crouch, head: 0.05 };
     // School Street, open to the checkpoint. The shape in the middle of it.
     g.camOverride = { x: (X.mouth[0] + X.mouth[1]) / 2 - 60, y: -190, view: 980 };
+    // over the top of the sandbags, or down behind them
+    g.offer({ label: ['انظر من فوق الأكياس', 'Look over the sandbags'], at: [X.stop + 20, -150], pose: { torso: 0.12, head: -0.15, armN: 1.0, foreN: 1.5 }, hold: true, times: Infinity });
     yield 1.5;
     g.sound.birds();
     yield* say(g, 'shape');
@@ -373,6 +377,7 @@ export const ACT2R = {
     a.rebarGlint = false;
     yield* g.reach(X.rebar, -20, () => g.sound.click());
     g.lock();
+    g.offer({ label: ['لفّ القماشة', 'Wrap the cloth round it'], pose: (k, t) => ({ armN: 0.8 + Math.sin(t * 6) * 0.25, foreN: 1.7, armF: 0.75, foreF: 1.6 + Math.sin(t * 6 + 2) * 0.25, head: 0.3 }), secs: 1.8, times: 3, mid: () => g.sound.cloth() });
     yield* say(g, 'rail');
     g.giveTool('whitecloth');
     g.sound.cloth();
@@ -471,6 +476,8 @@ export const ACT2R = {
     yield* say(g, 'abu_1');
     p.f = -1;
     g.camOverride = { x: X.stop - 200, y: -230, view: 1150 };
+    g.roam(X.stop - 60, X.stop + 6, { who: abu });
+    g.roaming.side = 1;
     yield* g.walkNpc(abu, X.stop - 130, { speedScale: 0.45 });
     abu.f = 1;
     abu.override = { ...POSES.stand, torso: 0.12, head: 0.1 }; // breathing hard
@@ -480,6 +487,7 @@ export const ACT2R = {
     g.giveTool('lighter');
     g.sound.click();
     abu.override = { ...POSES.stand, head: 0.05 };
+    g.offer(LIGHTER(g));
     yield* say(g, 'lighter');
     yield GAP;
     abu.override = { ...POSES.stand, armN: 1.25, foreN: 1.45 }; // a hand on his arm
@@ -487,6 +495,7 @@ export const ACT2R = {
     g.giveTool('journal');
     s.journal = true;
     g.sound.cloth();
+    g.offer(JOURNAL_PAGES(g));
     yield* say(g, 'journal');
     yield GAP;
     abu.override = null;
@@ -501,6 +510,7 @@ export const ACT2R = {
     yield 3;
     g.sound.noise({ dur: 1.6, freq: 500, q: 0.5, vol: 0.06, attack: 0.5 }); // a beat of wind
     yield 1.2;
+    g.lock();
     p.f = 1;
     g.camOverride = null;
   },

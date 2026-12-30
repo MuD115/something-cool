@@ -278,6 +278,7 @@ export const ACT1 = {
     g.a.sunK = 0.1;
     g.sound.ambience({ generator: 0.25, air: 0.4 });
     yield 0.6;
+    g.roam(X.junction - 330, X.junction - 130, { who: kh });
     yield* talk(g, [
       [AHMAD, ['يلا، أنا رايح من هون. بدي مرّ عند أم سعيد وعيلتها، بنتهن مريضة وما في حدا يشوفها.', 'Right, I’m heading off from here. I want to check on Um Said and her family. Their daughter’s ill and there’s no one to see her.']],
       [SAMI, ['من وين رايح؟ من شارع المدرسة؟', 'Which way are you going? Through School Street?']],
@@ -292,12 +293,15 @@ export const ACT1 = {
       [AHMAD, ['يلا، يا هندسة.', 'See you, ya handasa.']],
     ]);
     kh.override = POSES.wave;
+    // (he can wave back, for as long as there's someone to wave to)
+    g.offer({ label: ['لوّح له', 'Wave'], pose: (k, t) => ({ armN: 2.35, foreN: 2.75 + Math.sin(t * 9) * 0.22 }), secs: 1.7, times: 3 });
     yield 1.1;
     kh.override = null;
     // He walks to the mouth of the southern road, then away down it.
     yield* g.walkNpc(kh, X.junction - 10);
     g.a.khaledMode = 'depth';
     kh.face('back');
+    g.roaming.who = null;
     g.camOverride = { x: X.junction - 80, y: -230, view: 1050 };
     yield () => !kh.visible;
     // The street is empty. A beat of silence, then the world again.
@@ -357,6 +361,7 @@ export const ACT1 = {
     g.lock();
     yield* g.walkPlayer(X.oldMan - 110);
     p.f = 1;
+    g.roam(X.oldMan - 300, X.oldMan - 70, { who: old });
     yield* g.say(null, ['غالونين مي. عشرين ليتر الواحد. من البير لهون مسافة ربع ساعة. بالحر هاد، ساعة.', 'Two water jugs. Twenty litres each. From the well to here, a fifteen-minute walk. In this heat, an hour.'], 5.5, 'examine');
     const i = yield* g.choose(null, [
       { ar: 'ساعِده', en: 'Help him' },
@@ -370,6 +375,7 @@ export const ACT1 = {
       p.f = 1;
       old.f = -1;
       old.override = { ...POSES.stand, torso: 0.1 };
+      g.offer({ label: ['ارفع الغالون', 'Lift the jug'], at: [X.oldMan + 20, -60], pose: { torso: 0.55, head: 0.2, armN: 0.35, foreN: 0.35, armF: 0.3, foreF: 0.4 }, secs: 1.4, mid: () => g.sound.slosh() });
       yield* g.say(OLD, ['الله يخلّيك يا ابني...', 'God bless you, son...']);
       yield GAP;
       // take one jug; he takes the other
@@ -380,9 +386,6 @@ export const ACT1 = {
       old.override = null;
       old.rig.prop = (c, hand) => jerryCan(c, hand[0], hand[1] + 44, 0.95, '#d4a82a');
       g.sound.slosh();
-      yield* g.say(SAMI, ['لوين بدك توصّلهن؟', 'Where do you need to get these?']);
-      yield GAP;
-      yield* g.say(OLD, ['هون، ع آخر الزقاق. بنتي وولادها. ما عندهن مي من مبارح.', 'Here, at the end of the alley. My daughter and her children. They’ve had no water since yesterday.']);
       // and they walk together, at Sami's pace (the player's): slowly, the
       // jug heavy, no running with it; the old man keeps beside him
       const prevObj = g.text.current;
@@ -403,12 +406,19 @@ export const ACT1 = {
       );
       g.runner.run(
         (function* () {
+          // they talk as they go
+          yield* g.say(SAMI, ['لوين بدك توصّلهن؟', 'Where do you need to get these?']);
+          yield GAP;
+          yield* g.say(OLD, ['هون، ع آخر الزقاق. بنتي وولادها. ما عندهن مي من مبارح.', 'Here, at the end of the alley. My daughter and her children. They’ve had no water since yesterday.']);
+          yield GAP;
+          a.told = true;
           yield () => p.x > X.oldMan + 90;
           yield* g.say(OLD, ['كنت بشيل زيتون من الضيعة، شوالين عكتافي، وما كنت حسّ فيهن. هلّق غالون مي بيكسرني.', 'I used to carry olives from the village, sacks on my shoulders, and feel nothing. Now a jug of water breaks me.'], 6);
+          a.toldAll = true;
         })(),
       );
       g.lock(false);
-      yield () => p.x >= X.door - 60;
+      yield () => p.x >= X.door - 60 && a.toldAll;
       g.lock();
       a.carryWalk = false;
       g.gate = null;
@@ -425,6 +435,7 @@ export const ACT1 = {
       g.a.doorGlow = 0.4;
       p.carry = false;
       p.rig.prop = null;
+      g.roam(X.door - 220, X.door + 6, { who: old });
       yield* talk(g, [
         [OLD, ['الله يحميك. شو اسمك؟', 'God protect you. What’s your name?']],
         [SAMI, ['سامي.', 'Sami.']],
@@ -491,6 +502,7 @@ export const ACT1 = {
     sp.override = POSES.peekWindow; // he leans out over the sill to call down
     sp.f = -1;
     g.camOverride = { x: X.spotter - 60, y: -300, view: 1300 };
+    g.roam(X.spotter - 300, X.spotter + 40);
     yield* g.say(SPOT, ['يا زلمة! وين رايح؟ الطيران عم يضرب عالقبلي.', 'Hey, man! Where are you headed? The planes are hitting the southern quarter.'], null, 'shout');
     yield GAP;
     p.override = POSES.lookUp;
@@ -505,12 +517,10 @@ export const ACT1 = {
       return g.a.rope >= 1;
     };
     p.override = null;
-    yield* g.walkPlayer(X.spotter - 24);
-    p.f = 1;
     g.lock(false);
     g.prompt('interact', 'خذ جهاز اللاسلكي', 'Take the walkie-talkie');
     const taken = { v: false };
-    g.level.add({ id: 'walkie', x: X.spotter - 10, y: -170, range: 60, label: ['خذ', 'Take'], use: () => (taken.v = true) });
+    g.level.add({ id: 'walkie', urgent: true, x: X.spotter - 10, y: -170, range: 60, label: ['خذ', 'Take'], use: () => (taken.v = true) });
     yield () => taken.v;
     g.level.remove('walkie');
     g.prompt(null);
@@ -518,7 +528,8 @@ export const ACT1 = {
       g.giveTool('walkie');
       g.a.rope = 2;
     });
-    g.lock();
+    g.roam(X.spotter - 260, X.spotter + 60);
+    g.offer({ label: ['قرّبه من أذنك', 'Hold it to your ear'], pose: { armN: 0.75, foreN: 2.95, head: 0.1 }, secs: 2.6, times: 2, mid: () => g.sound.radio(1) });
     g.sound.squelch();
     g.a.rope = 2;
     yield* g.say(null, ['لاسلكي. بتسمع فيه تحذيرات الرصد. ما بيبعت، بس بيستقبل.', 'Walkie-talkie. You hear the spotters’ warnings. Receive only.'], 4.5, 'item');
@@ -557,6 +568,7 @@ export const ACT1 = {
     }
     // The helplessness is the lesson: lie there and listen.
     g.camOverride = { x: p.x + 40, y: -200, view: 1250 };
+    g.offer({ label: ['غطِّ رأسك', 'Cover your head'], at: () => [p.x + 30, p.y - 70], pose: { head: -0.5, armN: 1.9, foreN: 3.0, armF: 1.8, foreF: 2.9 }, hold: true, times: Infinity });
     yield () => g.time >= tOver - 0.2;
     g.a.jetShadow = g.time;
     g.bump(0.35);
@@ -707,6 +719,7 @@ export const ACT1 = {
     const l = g.layla;
     // they turn to each other; she looks up from her sorting
     yield* g.standBy(l, { gap: 72 });
+    g.roam(p.x - 90, p.x + 90, { who: l });
     const was = { f: l.f, override: l.override };
     l.f = p.x < l.x ? -1 : 1;
     l.override = { ...(was.override || POSES.sort), torso: 0.55, head: -0.45 };
@@ -944,6 +957,7 @@ export const ACT1 = {
     yield () => g.torch.on || g.time - t0 > 9;
     g.prompt(null);
     p.override = { ...POSES.crouch, armN: 0.2, foreN: 0.9, armF: 0.1, foreF: 0.8, head: 0.2 }; // hands pressed flat to his knees
+    g.offer({ label: ['مدّ يدك إليها', 'Hold out a hand to her'], at: [70, -110], pose: { torso: 0.72, armN: 1.35, foreN: 1.45, head: 0.05 }, secs: 2.8, times: 2, mid: () => g.sound.cloth() });
     yield* g.say(LAYLA, ['شكراً.', 'Thank you.'], 3);
     yield GAP;
     yield* g.say(SAMI, ['ابقوا هون. لا تطلعوا لحتى يهدا.', 'Stay here. Don’t come out until it’s quiet.'], 4);
@@ -1143,6 +1157,10 @@ export const ACT1 = {
         }
       })(),
     );
+    // the evening is his to sit in: grapes overhead, tea in front of him
+    const GRAPES = { label: ['خذ حبّة عنب', 'Pick a grape'], who: ss, at: [-70, -196], pose: (k) => (k < 0.42 ? { armN: 2.65, foreN: 2.95, head: -0.35 } : { armN: 1.35, foreN: 2.65, head: -0.05 }), secs: 2.4, times: Infinity };
+    const TEA = { label: ['اشرب الشاي', 'Drink your tea'], who: ss, at: [-28, -62], pose: (k) => (k < 0.3 ? { torso: 0.18, armN: 1.05, foreN: 1.15 } : { torso: -0.1, armN: 1.05, foreN: 2.75, head: -0.12 }), secs: 2.8, times: Infinity, mid: () => g.sound.slosh?.() };
+    g.offer(GRAPES);
     yield 2.5;
     ks.override = { ...POSES.sitGround, armN: 2.6, foreN: 2.9 }; // picks a grape
     yield 1;
@@ -1155,6 +1173,7 @@ export const ACT1 = {
       [AHMAD, ['بعلّم فيها كل شي. قواعد وشعر وعلوم وكيف الواحد يفكّر لحالو.', 'I’ll teach everything. Grammar and poetry and science and how to think for yourself.']],
     ]);
     ks.override = { ...POSES.sitGround };
+    g.offer(TEA);
     yield 1.2;
     yield* g.say(SAMI, ['كيف الواحد يفكّر لحالو. بهالبلد.', 'How to think for yourself. In this country.']);
     yield GAP;
@@ -1178,6 +1197,7 @@ export const ACT1 = {
     g.sound.score?.cut('hour', 3);
     yield 0.4;
     g.scene = 'street';
+    g.gestures.body = null;
     g.flashActors = null;
     g.a.flashFade = 0;
     horns.done = true;
@@ -1295,6 +1315,7 @@ export const ACT1 = {
     yield* g.say(SAMI, ['شو في يا عمّو؟ ليش هالناس مجتمعين؟', 'What is it, uncle? Why are these people gathered?']);
     yield GAP;
     abu.override = reach.pose; // a hand on his shoulder
+    g.offer({ label: ['تمسّك بيده', 'Hold on to him'], pose: { armN: 1.75, foreN: 2.5, torso: 0.1, head: 0.2 }, hold: true, times: Infinity, quiet: true });
     yield 0.8;
     yield* g.say(ABU, ['أحمد... الله يرحمو يا ابني.', 'Ahmad... God have mercy on him, my son.'], 4.5);
     // Silence. The information enters but hasn't landed.
@@ -1307,6 +1328,7 @@ export const ACT1 = {
     yield* g.say(ABU, ['كان عم يقطع شارع المدرسة. قنّاص. ما حسّ بشي. كانت سريعة.', 'He was crossing School Street. A sniper. He didn’t feel anything. It was fast.'], 5.5);
     // his hand goes to the wall; the street goes distant, as if through water
     film.shot({ x: X.kerb + 20, y: -290, view: 1750 }, { secs: 12 });
+    g.offer(null);
     p.f = -1;
     p.override = { ...POSES.wallHand };
     abu.override = { ...POSES.stand, head: 0.2 }; // his hand falls away
@@ -1315,6 +1337,7 @@ export const ACT1 = {
     yield 2;
     p.f = 1;
     p.override = { ...POSES.grief, head: 0.3 };
+    g.offer({ label: ['خذ نفساً', 'Breathe'], at: () => [p.x, p.y - 196], pose: (k) => ({ torso: 0.02 - 0.05 * Math.sin(k * Math.PI), head: 0.1 - 0.35 * Math.sin(k * Math.PI), armN: 0.2, foreN: 0.3 }), secs: 3.2, times: 3, on: () => g.sound.noise({ dur: 1.3, freq: 900, q: 0.5, vol: 0.05 }) });
     yield* g.say(SAMI, ['إيمتى؟', 'When?'], 2.6, 'whisper');
     yield GAP;
     yield* g.say(ABU, ['من نص ساعة. ساعة بالكتير.', 'Half an hour ago. An hour at most.'], 4);
@@ -1334,15 +1357,21 @@ export const ACT1 = {
       s.path = 'retrieval';
       s.courage += 1;
       p.override = null;
+      g.roam(X.kerb - 180, X.south - 20, { speed: 0.6 });
       yield* g.say(SAMI, ['بدي شوفو. وينو هلّق؟', 'I need to see him. Where is he now?']);
       yield GAP;
       yield* g.say(ABU, ['سامي، ما فيك تروح. الشارع مكشوف. القنّاص لسا هنيك.', 'Sami, you can’t go. The street is exposed. The sniper is still there.']);
       yield GAP;
-      g.runner.run(g.walkPlayer(X.south - 20));
+      // south: he goes on his own feet (and if he only stands there, they take him)
+      g.prompt('right', 'اذهب جنوباً', 'Go south');
       yield* g.say(SAMI, ['وينو.', 'Where is he.'], 2.4);
       g.camOverride = { x: X.south - 120, y: -230, view: 1150 };
       yield* g.say(ABU, ['شارع المدرسة، قبل المفرق. سامي... سامي! ما فيك تروح هلّق!', 'School Street, before the junction. Sami... Sami! You can’t go there now!'], 4, 'shout');
-      yield () => !g.autoWalk;
+      const t1 = g.time;
+      yield () => p.x > X.south - 44 || g.time - t1 > 9;
+      g.prompt(null);
+      g.lock();
+      yield* g.walkPlayer(X.south - 20);
       // Sami walks south. The group watches him go.
       g.a.samiDepth = 0.001;
       g.player.face('back');
@@ -1353,6 +1382,8 @@ export const ACT1 = {
       p.override = null;
       g.runner.run(g.walkPlayer(X.olive - 58));
       g.walkieMan.f = -1;
+      yield () => !g.autoWalk;
+      g.roam(X.kerb - 60, X.olive - 40, { who: g.walkieMan });
       yield* g.say(SAMI, ['مين عمل هيك. من وين إجت الطلقة.', 'Who did this. Where did the shot come from.']);
       yield GAP;
       yield* g.say(WMAN, ['القنّاص عالتلّة الغربية. بالبناية يلي عليها العلم، بتعرفو. نفس القنّاص يلي من أسبوع.', 'The sniper on the western hill. In the building with the flag. You know it. Same sniper from last week.'], 6);
@@ -1387,6 +1418,7 @@ export const ACT1 = {
       // Time passes: the light moves, a shadow extends over them.
       g.a.compress = g.time;
       yield 7;
+      g.offer({ label: ['هزّ رأسك', 'Shake your head'], at: () => [p.x + 10, p.y - 150], pose: (k, t) => ({ head: 0.62 + Math.sin(t * 6) * 0.07 }), secs: 1.8, times: 2 });
       yield* g.say(ABU, ['بدك مي؟', 'Do you want some water?'], 3.5);
       yield 2.5; // he shakes his head, almost imperceptibly
       yield* g.say(ABU, ['أمو بعدها ما بتعرف.', 'His mother doesn’t know yet.'], 4.5);

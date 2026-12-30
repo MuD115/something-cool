@@ -11,6 +11,7 @@
 // Lines come from act2g-lines.js by key; prompts and objectives here are in
 // Modern Standard Arabic.
 
+import { LIGHTER, JOURNAL_PAGES } from './act2w.js';
 import { clamp } from '../engine/util.js';
 import { POSES, OUTFITS } from '../rigs/person.js';
 import { writeSave } from '../engine/save.js';
@@ -94,6 +95,7 @@ export const ACT2G = {
     yield* fadeTo(g, 0, 3);
     g.runner.run(tween(g, 'k', 0.35, 30));
     g.runner.run(tween(g, 'edge', 0.32, 12)); // the edges darken: time compressed
+    g.still = true; // thirty seconds in which he can do nothing at all
     yield 9;
     g.sound.squelch();
     yield 6;
@@ -102,6 +104,7 @@ export const ACT2G = {
     g.sound.childrenFar?.(0.4);
     yield 7;
     // control comes back, partly: he can look about him, no more
+    g.still = false;
     a.looking = true;
     g.gate = () => 0;
     g.stanceLock = 'stand';
@@ -141,8 +144,24 @@ export const ACT2G = {
     g.text.titleCard(CARDS.y2009, 3);
     yield* fadeTo(g, 0, 1.4);
     a.edge = 0;
+    // his notebook, as the professor drones: notes, or something for Ahmad
+    a.doodles = 0;
+    const page = { p: { torso: 0.16, armN: 0.95, foreN: 1.55, head: 0.42 }, w: (k, t) => ({ torso: 0.16, armN: 0.95 + Math.sin(t * 11) * 0.05, foreN: 1.55 + Math.sin(t * 17) * 0.06, head: 0.42 }) };
+    const scratch = () => g.sound.noise({ dur: 0.9, freq: 3100, q: 0.9, vol: 0.03, attack: 0.05 });
+    g.offer({ label: ['اكتب ملاحظات', 'Take notes'], secs: 1.8, times: 2, pose: page.w, on: scratch });
     yield 2.2;
     for (const k of ['endure', 'followed', 'cafeteria']) yield* say(g, k);
+    // the page turned towards him: a small drawing of the professor, asleep
+    g.offer({ label: ['ارسم شيئاً لأحمد', 'Draw something for Ahmad'], secs: 2.2, times: 5, pose: page.w, on: scratch, end: (n) => {
+      a.doodles = n;
+      const was = ahmad.override;
+      g.runner.run((function* () {
+        ahmad.override = { ...was, torso: 0.02, head: 0.1 + Math.min(n, 3) * 0.05, armN: 1.0, foreN: 2.75 }; // a hand over his mouth
+        g.sound.noise({ dur: 0.14, freq: 1300, q: 0.9, vol: 0.06 });
+        yield 1.5;
+        if (a.mem === 'lecture') ahmad.override = was;
+      })());
+    } });
     // a laugh swallowed; the professor looks over; two models of diligence
     g.sound.noise({ dur: 0.15, freq: 1300, q: 0.9, vol: 0.1 });
     prof.f = 1;
@@ -220,6 +239,7 @@ export const ACT2G = {
     g.sound.ambience({ wind: 0.16, air: 0.3, crowd: 0, traffic: 0, generator: 0.04 }, 0.5);
     g.sound.score?.mood('silence', 2);
     yield* fadeTo(g, 0, 2);
+    g.offer({ label: ['خذ نفساً', 'Breathe'], at: () => [p.x, p.y - 130], pose: (k) => ({ torso: 0.32 - 0.12 * Math.sin(k * Math.PI), head: 0.5 - 0.3 * Math.sin(k * Math.PI) }), secs: 3.2, times: 2, on: () => g.sound.noise({ dur: 1.3, freq: 900, q: 0.5, vol: 0.04 }) });
     yield 2.5; // he breathes
     yield* this.lighter(g);
   },
@@ -236,8 +256,10 @@ export const ACT2G = {
     g.giveTool('journal');
     s.ahmad_journal = true;
     g.sound.cloth();
+    g.offer(LIGHTER(g));
     yield* say(g, 'lighter');
     abu.override = { ...KERB, head: 0.4 };
+    g.offer(JOURNAL_PAGES(g));
     yield 3; // a long pause
     yield* say(g, 'need');
     yield 2; // Sami doesn't respond
@@ -318,6 +340,8 @@ export const ACT2G = {
     yield 1.2;
     um.override = { ...POSES.sitChair, head: -0.05, armN: 0.6, foreN: 1.4 };
     yield 1.2;
+    // Ahmad on the wall above them, in his graduation cap
+    g.offer({ label: ['انظر إلى صورته', 'Look at his photograph'], at: [c - 98, -176], look: [c - 98, -190], secs: 3.4, times: Infinity, pose: { head: -0.42 } });
     yield* say(g, 'ahmad');
     yield 1;
     yield* say(g, 'mercy');
@@ -329,14 +353,20 @@ export const ACT2G = {
       yield 0.7;
     }
     yield 2.5;
+    g.offer({ label: ['اخفض عينيك', 'Lower your eyes'], at: () => [p.x + 6, p.y - 104], hold: true, times: Infinity, quiet: true, pose: { head: 0.55, armN: 0.8, foreN: 1.7, armF: 0.75, foreF: 1.65 } });
     for (const k of ['where', 'school', 'alone', 'yes', 'suffer', 'fast']) yield* say(g, k);
     um.override = { ...POSES.sitChair, head: 0.25, armN: 0.6, foreN: 1.4 };
     yield* say(g, 'thank');
+    g.offer({ label: ['أنصت إلى الساعة', 'Listen to the clock'], at: () => [p.x + 60, p.y - 150], secs: 3, times: 2, pose: { head: -0.12 }, on: () => {
+      for (let i = 0; i < 6; i++) g.sound.noise({ when: g.sound.t + i * 0.5, dur: 0.025, freq: i % 2 ? 2100 : 2700, q: 4, vol: 0.07 });
+    } });
     yield 4; // the clock
     um.override = { ...POSES.sitChair, head: 0.3, armN: 0.95, foreN: 1.5 };
     yield* say(g, 'shirt');
     um.override = { ...POSES.sitChair, head: 0.3, armN: 0.75, foreN: 1.9, armF: 0.7, foreF: 1.85 }; // the white cotton in her lap
     a.shirt = true;
+    // she lets him take the edge of it: white cotton, one sleeve not yet on
+    g.offer({ label: ['أمسك طرف القميص', 'Hold the edge of the shirt'], at: () => [p.x + 62, p.y - 84], hold: true, times: Infinity, pose: { torso: 0.3, armN: 1.35, foreN: 1.4, armF: 1.2, foreF: 1.3, head: 0.3 }, on: () => g.sound.cloth() });
     yield 3;
     um.override = { ...POSES.sitChair, head: -0.1, armN: 0.75, foreN: 1.9, armF: 0.7, foreF: 1.85 };
     yield* say(g, 'bring');

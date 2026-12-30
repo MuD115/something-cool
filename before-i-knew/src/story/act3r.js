@@ -247,12 +247,15 @@ export const ACT3R = {
     g.text.objective(null);
     g.gate = null;
     g.sound.distantShot?.();
+    g.offer({ label: ['ارفع القماشة أعلى', 'Raise the cloth higher'], hold: true, times: Infinity, pose: { armN: 2.95, foreN: 3.12, armF: 2.6, foreF: 2.8, torso: -0.03, head: -0.12 }, on: () => g.sound.cloth() });
     yield* say(g, 'shout_1');
     yield 0.3;
     yield* say(g, 'sami_1');
     yield 0.8;
     yield* say(g, 'shout_2');
+    g.offer(null);
     p.arms = HANDS_UP;
+    g.offer({ label: ['اثبت مكانك', 'Hold still'], at: () => [p.x, p.y - 214], hold: true, times: Infinity, quiet: true, pose: { torso: 0, head: 0.02, armN: 2.75, foreN: 3.05, armF: 2.7, foreF: 3.0 } });
     yield 3;
     // two of them come out, rifles low; one pats him down
     g.s1.override = null;
@@ -300,7 +303,11 @@ export const ACT3R = {
     g.lock();
     g.fade = 0;
     g.sound.radio(1.2);
+    // what there is to look at, across a camp table: his hands, the lamp, him
+    const HANDS = { label: ['انظر إلى يديه', 'Watch his hands'], at: [X1.table + 34, -118], look: [X1.table + 24, -104], secs: 3, times: Infinity, pose: { head: 0.24, torso: 0.02 } };
+    const EYES = { label: ['انظر في عينيه', 'Look him in the eye'], at: [X1.maher - 26, -150], look: [X1.maher - 12, -132], secs: 3.2, times: Infinity, pose: { head: -0.06, torso: 0.0 } };
     yield 1.2;
+    g.offer(EYES);
     yield* talk(g, ['m_1', 'sa_1', 'm_2', 'sa_2', 'm_3', 'sa_3', 'm_4', 'sa_4', 'm_5', 'sa_5', 'm_6']);
     // Beat 1: tea, and the terms
     // he pours, and drinks: the glass to his mouth
@@ -310,13 +317,33 @@ export const ACT3R = {
     m.override = { ...SIT, head: -0.15, armN: 0.75, foreN: 2.85 };
     yield 1.1;
     m.override = SIT;
+    // the other glass is Sami's: custom, not kindness. Take it, or let it go cold.
+    const drink = { label: ['اشرب', 'Drink'], secs: 2.4, times: 5, end: (n) => n >= 5 && g.offer(HANDS), pose: (k) => (k < 0.35 ? { armN: 0.8, foreN: 2.1 } : { armN: 0.85, foreN: 2.72, head: -0.06 }), mid: () => {
+      s.drank_tea = true;
+      g.sound.noise({ dur: 0.25, freq: 900, q: 0.8, vol: 0.03 });
+    } };
+    g.offer({ label: ['خذ كأس الشاي', 'Take the glass of tea'], at: [X1.table - 10, -112], secs: 1.5, times: 1, pose: { torso: 0.16, armN: 1.15, foreN: 1.4 }, mid: () => {
+      a.teaTaken = true;
+      g.sound.click();
+      p.rig.prop = (c, hand) => {
+        c.fillStyle = 'rgba(214,226,230,0.5)';
+        c.fillRect(hand[0] + 1, hand[1] - 9, 7, 11);
+        c.fillStyle = 'rgba(200,116,54,0.9)';
+        c.fillRect(hand[0] + 1.6, hand[1] - 6, 5.8, 7.5);
+      };
+    }, end: () => {
+      p.arms = null;
+      g.offer(drink);
+    } });
     yield* talk(g, ['m_7', 'sa_7', 'm_8', 'sa_8', 'm_9', 'sa_9', 'm_10', 'sa_10', 'm_11']);
     // Beat 2
+    if (!a.teaTaken) g.offer(HANDS);
     yield* talk(g, ['sa_12', 'm_12', 'sa_13', 'm_13', 'sa_14', 'm_14', 'sa_15', 'm_15']);
     // Beat 3: the price. He picks up Ahmad's lighter.
     m.override = { ...SIT_LEAN, armN: 1.2, foreN: 2.1 };
     a.lighterOnTable = false;
     g.sound.click();
+    g.offer({ label: ['انظر إلى الولّاعة', 'Look at the lighter'], at: [X1.maher - 34, -128], look: [X1.maher - 30, -112], secs: 3, times: Infinity, pose: { torso: 0.1, head: 0.14 } });
     yield 0.6;
     yield* talk(g, ['m_16', 'sa_16', 'm_17']);
     m.override = SIT;
@@ -324,12 +351,14 @@ export const ACT3R = {
     yield* say(g, 'm_18');
     yield 0.6;
 
+    g.offer(null);
     const pick = yield* g.choose(['كيف يجيب سامي؟', 'How does Sami answer?'], [
       { ar: 'بكرامة', en: 'With dignity' },
       { ar: 'بغضب', en: 'With anger' },
       { ar: 'بصفقة', en: 'With a deal' },
     ]);
     s.choices = [...(s.choices || []), `G${pick + 1}`];
+    g.offer(EYES);
     if (pick === 0) {
       s.g_choice = 'dignity';
       p.override = SIT_LEAN;
@@ -398,14 +427,24 @@ export const ACT3R = {
     a.onTable = false;
     // he walks back into the dark, the cloth folded under his arm
     yield 1;
+    p.rig.prop = null;
     p.override = null;
     g.camOverride = null;
     const t0 = g.time;
     // the soldier sees him past the sandbags, and stops there
     g.s1.override = RIFLE;
     g.runner.run(g.walkNpc(g.s1, X1.bags[0] + 60, { speedScale: 0.7 }));
-    yield* g.walkPlayer(X1.stop - 200);
-    yield () => g.time - t0 > 3;
+    // back over the open ground, at his own pace: only homewards
+    g.stanceLock = 'stand';
+    g.gate = (m) => Math.min(0, m) * 0.75;
+    g.lock(false);
+    g.prompt('left', 'عُد', 'Go back');
+    yield () => p.x < X1.seat - 360;
+    g.prompt(null);
+    yield () => g.time - t0 > 3 && p.x < X1.seat - 520;
+    g.lock();
+    g.gate = null;
+    g.stanceLock = null;
     yield* this.finish(g);
   },
 

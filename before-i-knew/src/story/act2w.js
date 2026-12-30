@@ -152,8 +152,7 @@ export const ACT2W = {
     g.sound.ambience({ wind: 0, air: 0.08, crowd: 0, generator: 0.02 }, 0.8);
     yield* fadeTo(g, 0, 0.8);
     yield* say(g, 'comeIn');
-    yield* g.walkPlayer(UM_SAID_SEAT[0] - 120);
-    p.f = 1;
+    g.roam(c - 330, UM_SAID_SEAT[0] - 74, { speed: 0.45 });
     yield* say(g, 'wentOut');
     yield* say(g, 'yes');
     yield* say(g, 'why');
@@ -166,18 +165,27 @@ export const ACT2W = {
     her.override = { ...POSES.sitChair, seat: -UM_SAID_SEAT[1], torso: 0.3, armN: 1.3, foreN: 1.1 };
     a.bagOut = true;
     g.lock(false);
-    g.gate = () => 0;
+    g.stanceLock = 'stand';
+    g.gate = (m) => ((m > 0 && p.x > BAG_X - 8) || (m < 0 && p.x < c - 330) ? 0 : m * 0.5);
     yield () => a.bagSeen;
     g.gate = null;
+    g.stanceLock = null;
     g.lock();
+    yield* g.walkPlayer(BAG_X - 62);
+    p.f = 1;
     p.override = { ...POSES.crouch, head: 0.3, armN: 1.0, foreN: 1.2 };
+    // the exercise books: he can turn the pages himself
+    g.offer({ label: ['قلّب الدفاتر', 'Turn the pages'], at: [BAG_X, -78], pose: (k) => ({ armN: 1.0 + 0.3 * Math.sin(k * Math.PI), foreN: 1.2 + 0.6 * Math.sin(k * Math.PI), head: 0.42 }), secs: 1.3, times: 5, on: () => g.sound.paper?.() });
     yield* say(g, 'bagLook');
     yield* say(g, 'takeIt');
     g.giveTool('camera');
     g.sound.cloth();
+    p.override = { ...POSES.stand, armN: 0.9, foreN: 2.2, armF: 0.8, foreF: 2.1, head: 0.35 };
+    g.offer({ label: ['امسح الشاشة', 'Wipe the screen'], pose: (k, t) => ({ armN: 0.95, foreN: 2.1 + Math.sin(t * 9) * 0.16 }), secs: 1.6, times: 3, on: () => g.sound.cloth() });
     yield* say(g, 'camera');
     p.override = null;
     her.override = { ...POSES.sitChair, seat: -UM_SAID_SEAT[1], head: 0.15 };
+    g.roam(c - 330, UM_SAID_SEAT[0] - 74, { speed: 0.45 });
     yield 0.6;
     yield* say(g, 'mother');
     yield* say(g, 'dontKnow');
@@ -213,16 +221,41 @@ export const ACT2W = {
     yield* say(g, 'eat');
     p.override = { ...POSES.stand, armN: 1.3, foreN: 1.4 };
     yield 0.6;
+    // two more are waiting along the wall: the bread goes from hand to hand
+    const line2 = [actor(g, 'woman', p.x - 86, { f: 1 }), actor(g, 'kid2', p.x - 142, { f: 1, scale: 0.6 })];
+    let given = 0;
+    const pass = { label: ['مرّر رغيفاً', 'Pass a loaf along'], times: 2, secs: 1.7, pose: (k) => (k < 0.45 ? { armN: 1.45, foreN: 1.5 } : { armN: -0.5, foreN: -0.2, torso: -0.04 }), on: () => (p.rig.prop = (cc, hand) => flatLoaf(cc, hand)), mid: () => g.sound.cloth(), end: (n) => {
+      p.rig.prop = null;
+      const w = line2[given++];
+      if (!w) return;
+      w.arms = { armN: 0.7, foreN: 1.9 };
+      w.rig.prop = (cc, hand) => flatLoaf(cc, hand);
+      g.runner.run((function* () {
+        yield 0.8;
+        yield* g.walkNpc(w, STREET[0] - STREET[1] + 40, { speedScale: 0.5 });
+        w.visible = false;
+      })());
+    } };
     yield* say(g, 'thanks');
     a.baker.override = { ...POSES.stand, torso: 0.25, armN: 0.9, foreN: 1.1 };
     a.grinding = true; // the hand mill, turning
     p.override = EATING;
+    g.offer(pass);
     yield* say(g, 'price');
     p.override = { ...POSES.stand, head: 0.2 };
     yield 1.2;
     p.override = EATING;
+    if (given === 0) g.offer(pass);
+    else g.offer({ label: ['كل لقمة', 'Take a bite'], pose: (k) => (k < 0.5 ? { armN: 1.45, foreN: 2.85, head: 0.02 } : { armN: 1.0, foreN: 1.9, head: 0.12 }), secs: 1.5, times: 4 });
     yield* say(g, 'fills');
     yield 1;
+    g.offer(null);
+    // (whoever is still waiting is served by Abu Firas himself)
+    for (const w of line2.slice(given)) g.runner.run((function* () {
+      yield 1.5;
+      yield* g.walkNpc(w, STREET[0] - STREET[1] + 40, { speedScale: 0.5 });
+      w.visible = false;
+    })());
     p.override = null;
     g.checkpoint('wallW');
     g.text.objective(OBJ.walk);
@@ -242,7 +275,9 @@ export const ACT2W = {
     p.override = { ...POSES.sitLedge, seat: 46, head: 0.25, armN: 0.9, foreN: 1.9 };
     g.runner.run(tween(g, 'k', 0.65, 20));
     yield 1;
+    g.offer({ label: ['مرّر يدك على الرسمة', 'Trace the drawing'], at: [XW.wall + 40, -150], pose: (k, t) => ({ torso: 0.02, armN: 1.7 + Math.sin(t * 3.2) * 0.16, foreN: 1.8 + Math.sin(t * 2.3 + 1) * 0.2, head: -0.1 }), secs: 2.6, times: 3, on: () => g.sound.noise({ dur: 1.1, freq: 1700, q: 0.7, vol: 0.015 }) });
     yield* say(g, 'graffiti');
+    g.offer({ label: ['الصورة التالية', 'Next photo'], secs: 0.7, times: 8, pose: { armN: 0.95, foreN: 2.05 }, on: () => g.sound.click() });
     yield* say(g, 'scroll');
     yield 1;
     const i = yield* g.choose(null, [
@@ -286,6 +321,33 @@ export const ACT2W = {
     g.lock(false);
   },
 
+  // Through the finder: the arrows move the frame, up and down too, and
+  // Interact takes it. What's in it is what's kept. (Left alone, he takes it
+  // himself after a while.)
+  *aim(g, x, y) {
+    const { input } = g;
+    const F = { x: x + (g.player.x < x ? -90 : 90), y: y + 20, view: 620 };
+    const t0 = g.time;
+    let last = g.time;
+    let shot = false;
+    g.still = true;
+    g.player.visible = false; // (we're at his eye)
+    g.camOverride = () => ({ x: F.x + Math.sin(g.time * 0.9) * 2.5, y: F.y + Math.sin(g.time * 1.3) * 2, view: F.view });
+    document.getElementById('stage').classList.add('finder');
+    g.offer({ label: ['التقط الصورة', 'Take the picture'], at: () => [g.cam.x, g.cam.y + g.cam.view * 0.13], secs: 0.1, on: () => (shot = true) });
+    yield () => {
+      const dt = g.time - last;
+      last = g.time;
+      const dx = (input.held('right') ? 1 : 0) - (input.held('left') ? 1 : 0);
+      const dy = (input.held('crouch') ? 1 : 0) - (input.held('jump') ? 1 : 0);
+      F.x = Math.min(x + 260, Math.max(x - 260, F.x + dx * 170 * dt));
+      F.y = Math.min(y + 90, Math.max(y - 110, F.y + dy * 130 * dt));
+      return shot || g.time - t0 > 16;
+    };
+    g.offer(null);
+    g.still = false;
+  },
+
   // E1: a photograph.
   *photo(g, id) {
     const a = g.a;
@@ -299,12 +361,17 @@ export const ACT2W = {
     if (by) yield* g.standBy(by, { gap: 66 });
     p.f = spot[1] >= p.x ? 1 : -1;
     p.override = CAMERA_UP;
-    yield 0.7;
+    yield 0.5;
+    yield* this.aim(g, spot[1], spot[2]);
     shutter(g);
     a.photos.push(id);
     s.photos.push(id);
     keepPhoto(g, id);
-    yield 0.9;
+    yield 0.5;
+    document.getElementById('stage').classList.remove('finder');
+    p.visible = true;
+    g.camOverride = null;
+    yield 0.5;
     p.override = null;
     if (SPOTS.every((q) => a.photos.includes(q[0]))) g.text.objective(null);
     g.lock(false);
@@ -322,6 +389,7 @@ export const ACT2W = {
     p.override = { ...POSES.sitLedge, seat: 44, head: 0.25, armN: 0.5, foreN: 1.0 };
     yield 1.5;
     yield* say(g, 'son');
+    g.offer({ label: ['أصغِ إليها', 'Lean in and listen'], pose: { torso: 0.3, head: 0.12, armN: 0.75, foreN: 1.5, armF: 0.7, foreF: 1.45 }, hold: true, times: Infinity, quiet: true });
     yield 4; // he listens; she goes on; the shadows lengthen
     g.runner.run(tween(g, 'k', 0.8, 8));
     yield 3;
@@ -342,8 +410,20 @@ export const ACT2W = {
     a.carrier.override = null;
     p.carry = true;
     a.carrier.arms = { armN: 0.8, foreN: 1.4 };
-    yield* g.walkPlayer(XW.torn + 260);
-    g.runner.run(g.walkNpc(a.carrier, XW.torn + 320));
+    // the weight between them: he walks it, the old man ahead
+    g.stanceLock = 'stand';
+    g.gate = (m) => Math.max(0, m) * 0.8;
+    g.lock(false);
+    g.prompt('right', 'احملاه معاً', 'Carry it together');
+    yield () => {
+      a.carrier.goal = Math.min(XW.torn + 332, Math.max(a.carrier.x, p.x + 72));
+      a.carrier.goalOpts = { speedScale: 0.6 };
+      return p.x > XW.torn + 250;
+    };
+    g.prompt(null);
+    g.gate = null;
+    g.stanceLock = null;
+    g.lock();
     yield 1;
     p.carry = false;
     a.carrier.arms = null;
@@ -365,6 +445,7 @@ export const ACT2W = {
     yield () => abu.goal === null;
     abu.f = -1;
     p.f = 1;
+    g.roam(p.x - 170, p.x + 14, { who: abu });
     yield* say(g, 'uncle');
     abu.override = { ...POSES.stand, armN: 1.2, foreN: 1.4 };
     yield* say(g, 'gave');
@@ -372,6 +453,8 @@ export const ACT2W = {
     g.giveTool('journal');
     s.ahmad_journal = true;
     g.sound.cloth();
+    // Ahmad's lighter: the lid, the wheel, a flame or not
+    g.offer(LIGHTER(g));
     yield* say(g, 'lighter');
     abu.override = null;
     yield 1;
@@ -455,6 +538,29 @@ export const ACT2W = {
     return { ...l, fade: Math.max(l.fade || 0, g.a.endFade || 0) };
   },
 };
+
+// Ahmad's lighter in his hand, opened and struck; and his journal.
+export const LIGHTER = (g) => ({ label: ['اقدح الولّاعة', 'Strike the lighter'], secs: 1.4, times: Infinity, pose: { armN: 0.85, foreN: 2.0, head: 0.3 }, on: () => g.sound.click(), mid: () => {
+  g.sound.noise({ dur: 0.09, freq: 4200, q: 1.2, vol: 0.1 });
+  g.sound.noise({ dur: 0.7, freq: 700, q: 0.5, vol: 0.02 });
+} });
+export const JOURNAL_PAGES = (g) => ({ label: ['قلّب الدفتر', 'Turn a page'], secs: 1.3, times: Infinity, pose: (k) => ({ armN: 0.75 + 0.22 * Math.sin(k * Math.PI), foreN: 1.9 + 0.3 * Math.sin(k * Math.PI), armF: 0.7, foreF: 1.9, head: 0.38 }), on: () => g.sound.paper?.() });
+
+// A round of flat bread in the hand.
+function flatLoaf(c, h) {
+  c.save();
+  c.translate(h[0] + 3, h[1] + 1);
+  c.rotate(0.25);
+  c.fillStyle = '#8f7c62';
+  c.beginPath();
+  c.ellipse(0, 0, 15, 4.5, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = 'rgba(255,240,214,0.28)';
+  c.beginPath();
+  c.ellipse(-2, -1.4, 11, 2.2, 0, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
 
 // The camera's shutter: small, precise, mechanical; a soft flash of white.
 function shutter(g) {

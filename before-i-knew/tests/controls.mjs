@@ -154,6 +154,62 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await ctx.close();
 }
 
+// ------------------------------- a scene's gestures, and a talk he can walk in --
+for (const how of ['keys', 'pad', 'touch']) {
+  const { page, errors, ctx } = await t.open({
+    manual: false,
+    init: () => {
+      window.pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+      navigator.getGamepads = () => [window.pad];
+    },
+  });
+  await page.evaluate(() => {
+    window.game.noRender = true;
+    window.game.start('walk');
+  });
+  await wait(400);
+  await page.evaluate(() => {
+    const g = window.game.game;
+    g.runner.clear();
+    g.lock();
+    window.did = 0;
+    g.offer({ label: ['ا', 'Do it'], secs: 0.4, times: 1, pose: { armN: 1 }, end: () => window.did++ });
+  });
+  await wait(150);
+  check(`${how}: the hint is up`, await page.evaluate(() => !window.game.game.text.hintEl.hidden && window.game.game.text.hintEl.textContent.includes('Do it')));
+  const on = { keys: () => page.keyboard.down('KeyE'), pad: () => page.evaluate(() => (window.pad.buttons[2].pressed = true)), touch: () => page.evaluate(() => window.game.input.touchDown('interact')) }[how];
+  const off = { keys: () => page.keyboard.up('KeyE'), pad: () => page.evaluate(() => (window.pad.buttons[2].pressed = false)), touch: () => page.evaluate(() => window.game.input.touchUp('interact')) }[how];
+  await on();
+  await wait(90);
+  await off();
+  await wait(1100);
+  check(`${how}: a gesture, done once`, (await page.evaluate(() => window.did)) === 1, await page.evaluate(() => window.did));
+  if (how === 'keys') {
+    await page.keyboard.down('ArrowLeft');
+    await wait(700);
+    check('keys: held still, his head turns', await page.evaluate(() => window.game.game.player.rig.headTurn > 0.8 && window.game.game.gestures.look.x < -20));
+    await page.keyboard.up('ArrowLeft');
+    await page.evaluate(() => {
+      const g = window.game.game;
+      window.gate = g.gate;
+      g.roam(g.player.x - 60, g.player.x + 60);
+      window.x0 = g.player.x;
+    });
+    await page.keyboard.down('ArrowRight');
+    await wait(2600);
+    const dx = await page.evaluate(() => window.game.game.player.x - window.x0);
+    check('keys: a talk he can walk in, as far as it goes', dx > 40 && dx < 75, dx);
+    await page.keyboard.up('ArrowRight');
+    check('and lock() ends it', await page.evaluate(() => {
+      const g = window.game.game;
+      g.lock();
+      return g.locked && !g.roaming && g.gate === window.gate && !g.stanceLock;
+    }));
+  }
+  check(`${how}: no errors`, !errors.length, errors);
+  await ctx.close();
+}
+
 // ------------------------------------------------- a save, before it goes --
 {
   const save = { act: 'act2r', checkpoint: 'lanes', tools: ['torch'], choices: [] };

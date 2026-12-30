@@ -33,15 +33,15 @@ function report(name, bad, note) {
 }
 
 // A run from the first step to an end card; then on into the next act.
-const story = (name, picks, { acts = 9, ending = null, looks = true, skip = false } = {}) => ({
+const story = (name, picks, { acts = 9, ending = null, looks = true, skip = false, gestures = true } = {}) => ({
   name,
   run: async () => {
     const { page, errors, ctx } = await start();
-    await page.evaluate(async ([picks, looks, skip]) => {
+    await page.evaluate(async ([picks, looks, skip, gestures]) => {
       window.game.start('walk');
       await new Promise((r) => setTimeout(r, 300));
-      window.bot.begin({ picks, looks, skip });
-    }, [picks, looks, skip]);
+      window.bot.begin({ picks, looks, skip, gestures });
+    }, [picks, looks, skip, gestures]);
     const bad = [];
     let cards = 0;
     let got = null;
@@ -125,6 +125,7 @@ const FULL = [
   story('e4 grief, Um Ahmad', [0, 0, 2, 0], { ending: 4 }),
   story('e5 witness, people', [0, 1, 1, 1], { ending: 5 }),
   story('skipping every line', [0, 0, 1, 0], { ending: 1, skip: true }),
+  story('leaving every gesture alone', [0, 0, 0, 0], { ending: 2, gestures: false }),
   ...[0, 1].flatMap((a) => [0, 1].flatMap((b) => [0, 1, 2].map((c) => story(`act one ${a}${b}${c}`, [a, b, c], { acts: 1 })))),
 ];
 const jobs = (has('--smoke') ? SMOKE : FULL).filter((j) => !args.includes('--only') || j.name.includes(only));

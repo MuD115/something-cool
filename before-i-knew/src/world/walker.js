@@ -638,6 +638,9 @@ export class Walker {
       this.ovLast = null;
     }
     this.lastFinal = final;
+    // a small thing done with his hands, over whatever he's doing (gestures.js)
+    if (this.hands && this.hands.k > 0.001) final = blendPose(final, { ...final, ...this.hands.pose }, this.hands.k);
+    if (this.glance) final = { ...final, head: final.head + this.glance };
 
     const r = this.rig;
     // feet that are down stay where they landed, and stand on what's there

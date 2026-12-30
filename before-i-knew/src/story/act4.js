@@ -27,7 +27,7 @@ import { POSES } from '../rigs/person.js';
 import { Film } from '../engine/cine.js';
 import { Cat } from '../rigs/cat.js';
 import { writeSave } from '../engine/save.js';
-import { lines, tween, fadeTo, actor, clearPeople, moveTo, floorSolid, rampSolids, groundFrom } from './kit.js';
+import { lines, tween, fadeTo, actor, clearPeople, moveTo, floorSolid, rampSolids, groundFrom, pointAt } from './kit.js';
 import { populate, tickLife } from './life.js';
 import { MEM } from './act3v-map.js';
 import { X5, END, NOMANS, TUNNEL, SCHOOL, RUBBLE } from './act4-map.js';
@@ -350,6 +350,7 @@ export const ACT4 = {
     yield* say(g, 'photos');
     closeCamera(g);
     a.camera = false;
+    g.offer({ label: ['امسح الغبار عن الكاميرا', 'Wipe the dust off the camera'], secs: 1.7, times: Infinity, pose: (k, t) => ({ torso: 0.12, head: 0.4, armN: 0.9, foreN: 1.9 + Math.sin(t * 9) * 0.16, armF: 0.8, foreF: 1.8 }), on: () => g.sound.cloth() });
     yield 1;
     yield* say(g, 'justice');
     g.gate = null;
@@ -412,7 +413,9 @@ export const ACT4 = {
     g.sound.ambience({ wind: 0.12, air: 0.15, crowd: 0, generator: 0, traffic: 0 }, 1);
     g.sound.score?.mood('silence', 2);
     yield* fadeTo(g, 0, 2);
+    g.roam(NOMANS.edge - 60, NOMANS.edge + 70, { speed: 0.45 });
     yield* say(g, anger ? 'readyAnger' : 'ready');
+    g.lock();
     // out to him: slow, deliberate; after the anger, no stopping
     g.text.objective(OBJ.cross);
     g.stanceLock = 'stand';
@@ -540,9 +543,15 @@ export const ACT4 = {
     for (let i = 0; i < 6; i++) {
       g.sound.noise({ when: g.sound.t + i * 0.7, dur: 0.3, freq: 300, q: 0.6, vol: 0.18, type: 'lowpass' });
     }
+    // a handful of earth, and another: his own
+    g.offer({ label: ['حفنة تراب', 'A handful of earth'], at: [GRAVE_X - 92, -46], secs: 1.9, times: 5, pose: (k) => (k < 0.55 ? { torso: 0.95, head: 0.25, armN: 0.75, foreN: 0.8 } : { torso: 0.35, head: 0.3, armN: 1.3, foreN: 1.5 }), mid: () => {
+      s.earth = (s.earth || 0) + 1;
+      g.sound.noise({ dur: 0.5, freq: 520, q: 0.5, vol: 0.12, type: 'lowpass', attack: 0.06 });
+    } });
     yield* tween(g, 'fill', 1, 5);
     a.stones = true;
     yield 1.2;
+    g.offer({ label: ['ارفع يديك بالدعاء', 'Raise your hands in prayer'], hold: true, times: Infinity, pose: { torso: 0.06, head: 0.32, armN: 0.55, foreN: 1.95, armF: 0.5, foreF: 1.9 } });
     film.shot({ x: GRAVE_X + 20, y: -185, view: 860 }, { secs: 9 });
     yield* say(g, 'recite');
     yield 1.6;
@@ -568,6 +577,7 @@ export const ACT4 = {
         poem4: [{ x: GRAVE_X + 30, y: -265, view: 700 }, { from: { x: GRAVE_X - 40, y: -250, view: 760 }, secs: 9, cut: true }],
         poem5: [{ x: GRAVE_X - 140, y: -195, view: 520 }, { from: { x: GRAVE_X - 135, y: -190, view: 600 }, secs: 8, cut: true }],
       };
+      g.offer({ label: ['مرّر إصبعك على السطر', 'Follow the line with your finger'], secs: 2.2, times: Infinity, quiet: true, pose: (k, t) => ({ armN: 1.15 + Math.sin(t * 1.6) * 0.08, foreN: 2.05 + Math.sin(t * 1.6) * 0.12, head: 0.42 }), on: () => g.sound.noise({ dur: 0.7, freq: 2600, q: 0.7, vol: 0.02 }) });
       for (const k of ['poem1', 'poem2', 'poem3', 'poem4', 'poem5']) {
         if (POEM[k]) film2.shot(...POEM[k]);
         yield* say(g, k);
@@ -587,6 +597,7 @@ export const ACT4 = {
     const film3 = new Film(g);
     film3.shot({ x: GRAVE_X + 20, y: -150, view: 620 }, { secs: 5 });
     umAhmad.override = KNEEL_HAND;
+    g.offer({ label: ['ضع يدك على قلبك', 'A hand on your heart'], secs: 2.6, times: Infinity, quiet: true, pose: { armN: 0.75, foreN: 2.45, torso: 0.1, head: 0.36 } });
     g.sound.noise({ dur: 0.6, freq: 500, q: 0.5, vol: 0.06 }); // a sound from beneath words
     yield 3.4;
     p.override = null;
@@ -792,6 +803,16 @@ export const ACT4 = {
     yield () => boy.goal === null;
     boy.override = { ...POSES.sitChair, seat: -CHAIRS[0][1] / 0.66, armN: 0.7, foreN: 1.6 };
     boy.f = 1;
+    // chalk for each of them, broken in halves so there's enough
+    p.face?.('side');
+    p.f = -1;
+    let halves = 0;
+    const CHALK = { label: ['أعطِه نصف طبشورة', 'Give him half a chalk'], secs: 1.8, times: 1, pose: { torso: 0.3, head: 0.28, armN: 1.2, foreN: 1.35 }, mid: () => {
+      a.halves = ++halves;
+      boy.arms = { armN: 0.9, foreN: 2.0 };
+      g.sound.noise({ dur: 0.04, freq: 5200, q: 3, vol: 0.1 });
+    } };
+    g.offer(CHALK);
     yield 2;
     // more footsteps: a girl with her little brother on her hip
     g.runner.run(steps(g, 5, 0.32, 0.08));
@@ -802,11 +823,16 @@ export const ACT4 = {
     yield* say(g, 'comeIn');
     boy.f = 1;
     g.runner.run(g.walkNpc(girl, CHAIRS[1][0], { speedScale: 0.45 }));
+    g.offer({ ...CHALK, label: ['أعطِها النصف الآخر', 'Give her the other half'], mid: () => {
+      a.halves = ++halves;
+      g.sound.click();
+    } });
     yield () => girl.goal === null;
     girl.override = { ...POSES.sitChair, seat: -CHAIRS[1][1] / 0.72, armN: 0.9, foreN: 2.2 };
     yield 1;
     // and the beginning of a lesson, in a less practised hand
     p.face?.('back');
+    g.offer({ label: ['اكتب', 'Write'], hold: true, times: Infinity, pose: (k, t) => ({ armN: 2.05 + Math.sin(t * 7) * 0.08, foreN: 2.3 + Math.sin(t * 11) * 0.06 }) });
     g.runner.run(chalkSound(g, 3.5));
     yield* tween(g, 'lesson', 1, 3.5);
     p.face?.('side');
@@ -815,6 +841,8 @@ export const ACT4 = {
     // a fourth child at the door
     actor(g, 'kid2', SCHOOL.door, { f: 1, scale: 0.64 });
     g.camOverride = { x: END.school[0], y: -190, view: 1250 };
+    // a teacher walks up and down
+    g.roam(CHAIRS[0][0] + 80, SCHOOL.desk - 30, { speed: 0.45 });
     yield 8;
     yield* this.closing(g, 4, 10);
   },
@@ -1149,17 +1177,6 @@ function drawActors(R, g, [shear, squash] = [-0.5, 0.2]) {
 }
 
 // A point a distance along a polyline: [x, y, facing].
-function pointAt(pts, d) {
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, ay] = pts[i];
-    const [bx, by] = pts[i + 1];
-    const len = Math.hypot(bx - ax, by - ay) || 1;
-    if (d <= len) return [lerp(ax, bx, d / len), lerp(ay, by, d / len), bx === ax ? 0 : bx > ax ? 1 : -1];
-    d -= len;
-  }
-  const [x, y] = pts[pts.length - 1];
-  return [x, y, 0];
-}
 // Going down stairs: the stride by distance.
 function stairDown(d) {
   const ph = d * 0.1;

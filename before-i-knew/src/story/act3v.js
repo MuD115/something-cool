@@ -22,7 +22,7 @@ import { Film } from '../engine/cine.js';
 import { clamp, lerp, smooth } from '../engine/util.js';
 import { POSES, OUTFITS, Person, stairPose } from '../rigs/person.js';
 import { writeSave } from '../engine/save.js';
-import { along } from './act3r.js';
+import { walkPath } from './kit.js';
 import { X4, MEM, CAFE_X, DUMPSTER_X } from './act3v-map.js';
 import { LINES, WHO, CARDS } from './act3v-lines.js';
 import { surfaceAt, streetLook, drawStreet, shopWindowRect, PORTRAIT } from './act3v-set.js';
@@ -247,6 +247,8 @@ export const ACT3V = {
     const ahmad = actor(g, 'khaled', BOARD_X, { f: 1, pose: WRITE });
     ahmad.face?.('back');
     yield* fadeTo(g, 0, 1.6);
+    // he may stand at the back, or come in as far as the last row
+    g.roam(c - 400, DESKS[0][0] - 70, { speed: 0.45 });
     yield 1.6;
     // he turns
     ahmad.face?.('side');
@@ -274,6 +276,7 @@ export const ACT3V = {
     ahmad.face?.('side');
     ahmad.f = p.x < ahmad.x ? -1 : 1;
     ahmad.override = { ...POSES.stand, head: 0.12 };
+    g.offer({ label: ['مدّ يدك نحوه', 'Reach out to him'], hold: true, times: Infinity, pose: { torso: 0.12, armN: 1.5, foreN: 1.58, head: 0.02 } });
     yield 1.4;
     yield* say(g, 'lesson');
     yield 1.2;
@@ -480,6 +483,10 @@ export const ACT3V = {
     g.npcs = [father, ...g.npcs.filter((w) => w !== father)];
     const all = [mother, uncle, ...others, ...kids, father];
     yield* fadeTo(g, 0, 1.4);
+    // at the table: a dish to pass on, a plate of his own
+    const EAT = { label: ['كل لقمة', 'Take a bite'], secs: 1.6, times: Infinity, pose: (k) => (k < 0.4 ? { torso: 0.16, armN: 0.9, foreN: 1.35 } : { armN: 0.85, foreN: 2.7, head: 0.02 }) };
+    const PASS = { label: ['مرّر الصحن', 'Pass the dish'], secs: 1.9, times: 2, pose: (k) => ({ torso: 0.2 * k, armN: 0.8 + 0.6 * k, foreN: 1.4 + 0.15 * k, armF: 0.7 + 0.6 * k, foreF: 1.35 + 0.15 * k, head: 0.05 }), mid: () => g.sound.noise({ dur: 0.05, freq: 3900, q: 4, vol: 0.05 }), end: (n) => n >= 2 && g.offer(EAT) };
+    g.offer(PASS);
     yield 2.4;
     father.override = { ...POSES.stand, armN: 2.2, foreN: 2.4, head: -0.05 };
     yield* say(g, 'eid');
@@ -487,6 +494,7 @@ export const ACT3V = {
     father.override = { ...POSES.stand, armN: 0.9, foreN: 1.6, torso: 0.15 }; // carving
     yield 3.2;
     // a knock at the door. The room goes silent. Instantly.
+    g.offer(null);
     knock(g);
     g.sound.ambience({ crowd: 0, traffic: 0, wind: 0, air: 0 }, 0.05);
     g.sound.score?.cut?.('silence', 0.1);
@@ -494,6 +502,7 @@ export const ACT3V = {
     father.override = { ...POSES.stand, head: 0.1 };
     mother.override = SIT(-seats[0][1], { armN: 1.25, foreN: 1.35, head: 0.15 }); // her hand finds his arm
     yield* tween(g, 'hush', 1, 0.35);
+    g.offer({ label: ['انظر إلى أمك', 'Look at your mother'], at: [seats[0][0], -150], look: [seats[0][0], -130], secs: 3, times: Infinity, pose: { head: 0 } });
     yield 3; // three seconds
     // he goes to the door
     father.face?.('side');
@@ -510,6 +519,7 @@ export const ACT3V = {
     yield* tween(g, 'hush', 0, 0.8);
     g.sound.ambience({ crowd: 0.55 }, 0.8);
     mother.override = SIT(-seats[0][1], { armN: 0.5, foreN: 1.4 });
+    g.offer({ ...EAT, label: ['ذق البقلاوة', 'Try the baklava'] });
     yield 2.6;
     neighbour.visible = false;
     yield* tween(g, 'eidDoor', 0, 0.6);
@@ -606,6 +616,7 @@ export const ACT3V = {
     ahmad.f = -1;
     ahmad.override = { ...POSES.crouch, head: 0.05 };
     breaths(g, 7);
+    g.offer({ label: ['التقط أنفاسك', 'Catch your breath'], at: () => [p.x + 10, p.y - 128], secs: 2.4, times: Infinity, pose: (k) => ({ torso: 0.02 - 0.1 * Math.sin(k * Math.PI), head: -0.1 - 0.25 * Math.sin(k * Math.PI) }), on: () => breaths(g, 2) });
     yield 2.4;
     ahmad.override = { ...POSES.crouch, head: -0.05, torso: 0.4 };
     yield* say(g, 'never');
@@ -642,6 +653,7 @@ export const ACT3V = {
     const cls = Math.sign(sx - TEACHER_X) || 1;
     const teacher = actor(g, 'man2', TEACHER_X, { f: cls, o: { glasses: true }, pose: { ...POSES.stand, armN: 0.6, foreN: 1.4 } });
     yield* fadeTo(g, 0, 1.2);
+    g.offer({ label: ['اكتب الدرس', 'Copy the lesson'], secs: 1.7, times: Infinity, pose: (k, t) => ({ torso: 0.2, head: 0.42, armN: 0.85 + Math.sin(t * 10) * 0.06, foreN: 1.6 + Math.sin(t * 15) * 0.07 }), on: () => g.sound.noise({ dur: 0.9, freq: 3100, q: 0.9, vol: 0.03 }) });
     yield 2.4;
     // Fadi passes a note under the desk
     fadi.override = SIT(-fy, { head: 0.1, armN: 0.95, foreN: 0.9 });
@@ -658,6 +670,7 @@ export const ACT3V = {
     g.lock();
     fadi.override = SIT(-fy, { head: 0.3, armN: 0.7, foreN: 1.6 });
     p.override = SIT(-sy / 0.62, { torso: 0.2, head: 0.45, armN: 1.25, foreN: 2.1 });
+    g.offer({ label: ['خبّئ الورقة', 'Hide the note'], secs: 1.5, times: Infinity, pose: { torso: 0.24, head: 0.3, armN: 0.35, foreN: 0.9 }, on: () => g.sound.paper() });
     yield 1;
     // a laugh he can't quite swallow
     g.sound.noise({ dur: 0.18, freq: 1400, q: 0.9, vol: 0.12 });
@@ -667,6 +680,7 @@ export const ACT3V = {
     yield () => teacher.goal === null;
     teacher.f = cls;
     teacher.override = { ...POSES.stand, armN: 1.1, foreN: 1.3, head: 0.25 }; // takes it, reads it
+    g.offer({ label: ['اخفض عينيك', 'Look down'], at: () => [p.x + 4, p.y - 118], hold: true, times: Infinity, pose: { head: 0.62, torso: 0.22 } });
     yield 1.4;
     teacher.override = { ...POSES.stand, armN: 0.9, foreN: 1.7, head: 0.2 };
     yield* say(g, 'who');
@@ -676,6 +690,7 @@ export const ACT3V = {
     teacher.override = { ...POSES.stand, torso: 0.45, head: 0.3, armN: 0.7, foreN: 1.2 };
     yield* say(g, 'fold');
     // he folds it, and puts it in his pocket
+    g.offer({ label: ['تحسّس جيبك', 'Press your pocket flat'], at: () => [p.x + 6, p.y - 60], secs: 1.4, times: Infinity, pose: { armN: 0.1, foreN: 0.7, head: 0.42 }, on: () => g.sound.paper() });
     p.override = SIT(-sy / 0.62, { head: 0.35, armN: -0.15, foreN: 0.4 });
     yield 0.8;
     teacher.override = null;
@@ -705,6 +720,8 @@ export const ACT3V = {
     yield () => father.goal === null;
     father.f = -1;
     father.override = { ...POSES.stand, torso: 0.25, head: 0.35 };
+    // to meet his father's eyes, or not
+    g.offer({ label: ['انظر في عينيه', 'Look up at him'], at: () => [father.x - 10, father.y - 196], hold: true, times: Infinity, look: [kc + 20, -150], pose: { head: -0.5, torso: -0.04 } });
     yield 0.6;
     yield* say(g, 'home');
     p.override = { ...POSES.stand, head: 0.35 }; // he nods
@@ -750,17 +767,10 @@ export const ACT3V = {
     g.sound.ambience({ wind: 0.08, air: 0.12 }, 1);
     g.camOverride = { x: path[0][0], y: path[0][1] - 140, view: 800 };
     yield* fadeTo(g, 0, 0.8);
-    // up, flight after flight, the torch going ahead of him
-    const cam = g.runner.run(
-      (function* () {
-        for (;;) {
-          g.camOverride = { x: p.x, y: p.y - 140, view: 800 };
-          yield 0.0001; // (a number, so the runner waits a frame)
-        }
-      })(),
-    );
-    yield* along(g, p, path, 92, (d) => stairPose(d * 0.1));
-    cam.done = true;
+    // up, flight after flight, the torch going ahead of him, at his own pace
+    g.prompt('right', 'اصعد', 'Climb');
+    yield* walkPath(g, path, 118, (d) => stairPose(d * 0.1), { camera: (q) => ({ x: q.x, y: q.y - 140, view: 800 }) });
+    g.prompt(null);
     g.sound.cloth();
     yield* fadeTo(g, 1, 0.8);
     p.override = null;

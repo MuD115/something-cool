@@ -98,3 +98,54 @@ export function groundFrom(L, h, xa, xb, w = 8) {
     if (y < -0.5) L.solid(x, x + w, y, 0, { hidden: true });
   }
 }
+
+// The point a distance d along a path of [x, y]: [x, y, which way it goes].
+export function pointAt(pts, d) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[i + 1];
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    if (d <= len) return [lerp(ax, bx, d / len), lerp(ay, by, d / len), bx === ax ? 0 : bx > ax ? 1 : -1];
+    d -= len;
+  }
+  const [x, y] = pts[pts.length - 1];
+  return [x, y, 0];
+}
+
+// Sami goes along a path (a flight of stairs) on his own feet: any of the
+// arrows, or Jump, carry him on; his legs from pose(distance).
+export function* walkPath(g, path, speed, pose, { camera = null } = {}) {
+  const p = g.player;
+  const len = path.slice(1).reduce((sum, q, i) => sum + Math.hypot(q[0] - path[i][0], q[1] - path[i][1]), 0);
+  let d = 0;
+  let last = g.time;
+  p.scripted = true;
+  g.stanceLock = 'stand';
+  g.gate = () => 0;
+  g.lock(false);
+  yield () => {
+    const dt = g.time - last;
+    last = g.time;
+    const on = g.input.held('right') || g.input.held('left') || g.input.held('jump');
+    const mv = on ? speed * (g.input.held('run') ? 1.35 : 1) * dt : 0;
+    d = Math.min(len, d + mv);
+    const [x, y, dir] = pointAt(path, d);
+    p.x = x;
+    p.y = y;
+    if (dir) p.f = dir;
+    p.vx = 0;
+    p.stride = (p.stride || 0) + mv;
+    p.scriptedSpeed = dt > 0 ? mv / dt : 0;
+    const base = pose(d);
+    p.override = p.override && mv === 0 ? p.override : base;
+    if (camera) g.camOverride = camera(p);
+    return d >= len - 0.5;
+  };
+  g.lock();
+  p.scripted = false;
+  p.scriptedSpeed = 0;
+  p.vx = 0;
+  p.vy = 0;
+  g.gate = null;
+  g.stanceLock = null;
+}

@@ -936,6 +936,11 @@ const HELP = {
   hammer: { at: -50, dur: 1.8, pose: { torso: 0.1, armN: 1.2, foreN: 1.6, armF: 0.2, foreF: 0.4 } },
 };
 
+// What the hint says for one stroke of a tool he's been handed, and for one
+// more pull or push beside someone.
+const STROKE = { dig: ['احفر', 'Dig'], saw: ['انشر', 'Saw'], hammer: ['اطرق', 'Hammer'] };
+const STEADY = { ladder: ['ثبّت', 'Steady it'], generator: ['اسحب', 'Pull'], tap: ['ارفع', 'Lift'], laundry: ['ناولها', 'Pass one up'], carry: ['ارفع', 'Lift'] };
+
 // Jobs where he takes over the tool: the worker steps back and watches.
 const TAKE_OVER = new Set(['dig', 'saw', 'hammer']);
 
@@ -965,13 +970,37 @@ function* lendHand(g, w) {
     yield* go(home - w.f * 78);
     yield* g.walkPlayer(home);
     p.f = w.f;
-    const t0 = p.time;
-    p.override = (t) => T.pose(((t - t0) / w.work.period) % 1);
+    // each stroke is his to give (and comes by itself if he only stands there)
+    const S = { u: 0, on: true, n: 0, idle: 0 };
     const prop = p.rig.prop;
-    p.rig.prop = (c, hN) => T.tool(c, hN, p.rig.pose, ((p.time - t0) / w.work.period) % 1, p.time, p);
-    yield H.dur;
-    g.chatter(who, HELP_LINES[kind], 3.2);
-    yield 1.2;
+    p.override = () => T.pose(S.u);
+    p.rig.prop = (c, hN) => T.tool(c, hN, p.rig.pose, S.u, p.time, p);
+    let last = g.time;
+    let said = false;
+    const want = 5;
+    g.offer({ label: STROKE[kind], secs: 0.2, times: Infinity, on: () => (S.on = true) });
+    yield () => {
+      const dt = g.time - last;
+      last = g.time;
+      if (S.on) {
+        const was = S.u;
+        S.u += dt / (w.work.period * 0.8);
+        for (const [bu, snd] of T.beats || []) if (was <= bu && S.u > bu) workSound(g, snd, p.x);
+        if (S.u >= 1) {
+          S.u = 0;
+          S.on = false;
+          S.n++;
+          S.idle = 0;
+        }
+      } else if ((S.idle += dt) > 1.1) S.on = true;
+      if (S.n >= 2 && !said) {
+        said = true;
+        g.chatter(who, HELP_LINES[kind], 3.2);
+      }
+      return S.n >= want;
+    };
+    g.offer(null);
+    yield 0.4;
     p.override = null;
     p.rig.prop = prop;
     yield* g.walkPlayer(home + w.f * 120);
@@ -983,6 +1012,7 @@ function* lendHand(g, w) {
     p.f = w.x + w.f * 40 >= p.x ? 1 : -1;
     p.override = { ...POSES.stand, ...H.pose };
     g.sound.cloth?.();
+    if (STEADY[kind]) g.offer({ label: STEADY[kind], secs: 1.1, times: Infinity, pose: { ...H.pose, torso: (H.pose.torso ?? 0) + 0.14, armN: (H.pose.armN ?? 0.5) + 0.25, armF: (H.pose.armF ?? 0.4) + 0.2 }, mid: () => workSound(g, kind === 'generator' ? 'rasp' : 'tap', w.x) });
     yield H.dur * 0.6;
     g.chatter(who, HELP_LINES[kind], 3.2);
     yield 1.6 + H.dur * 0.4;

@@ -848,6 +848,12 @@ export class Sound {
     this.noise({ dur: 0.35, freq: 1800, q: 0.5, vol: 0.08, attack: 0.08 });
   }
 
+  // A page turned: a dry lift, then the leaf coming down.
+  paper() {
+    this.noise({ dur: 0.13, freq: 3600, q: 0.8, vol: 0.06, attack: 0.03 });
+    this.noise({ when: (this.t || 0) + 0.17, dur: 0.2, freq: 2300, q: 0.6, vol: 0.05, attack: 0.05 });
+  }
+
   pigeons() {
     for (let i = 0; i < 9; i++) this.noise({ when: this.t + i * 0.06 + Math.random() * 0.03, dur: 0.06, freq: 900 + Math.random() * 500, q: 1.5, vol: 0.12 });
   }

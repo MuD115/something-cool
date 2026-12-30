@@ -8,6 +8,7 @@ import { Level, Runner } from './world/level.js';
 import { Walker } from './world/walker.js';
 import { Effects } from './sets/effects.js';
 import { keyLabel } from './engine/input.js';
+import { Gestures } from './engine/gestures.js';
 import { clamp, lerp, smooth } from './engine/util.js';
 import { writeSave } from './engine/save.js';
 import { POSES } from './rigs/person.js';
@@ -71,6 +72,9 @@ export class Game {
     this.locked = false;
     // nothing from a previous run may leak into this one
     this.gate = null;
+    this.roaming = null; // a conversation he can walk about in
+    this.still = false; // a scene that asks for complete stillness
+    this.gestures = new Gestures(this);
     this.autoWalk = null;
     this.fade = 0;
     this.stairKids = null;
@@ -141,7 +145,39 @@ export class Game {
 
   lock(on = true) {
     this.locked = on;
+    if (this.roaming) this.endRoam();
+    this.gestures.offer(null);
     if (on) this.text.hint(0, 0, '', null);
+  }
+
+  // A small thing Sami can do while the scene goes on (engine/gestures.js).
+  offer(o) {
+    this.gestures.offer(o);
+  }
+
+  // Let him move while people talk: between x0 and x1, at a stroll, upright,
+  // with nothing else to use or set off. Whoever he's talking with (`who`)
+  // keeps facing him, and he can't walk through them. lock() ends it.
+  roam(x0, x1, { who = null, speed = 0.5 } = {}) {
+    const p = this.player;
+    this.lock();
+    const side = who ? Math.sign(p.x - who.x) || -1 : 0;
+    this.roaming = { who, side, gate: this.gate, stance: this.stanceLock };
+    this.gate = (m) => {
+      let [a, b] = [x0, x1];
+      if (who && side < 0) b = Math.min(b, who.x - 58);
+      if (who && side > 0) a = Math.max(a, who.x + 58);
+      return (m > 0 && p.x >= b) || (m < 0 && p.x <= a) ? 0 : m * speed;
+    };
+    this.stanceLock = 'stand';
+    this.locked = false;
+  }
+
+  endRoam() {
+    const { gate, stance } = this.roaming;
+    this.roaming = null;
+    this.gate = gate;
+    this.stanceLock = stance;
   }
 
   // Everything transient off the screen (menus, scene changes, the end).
@@ -245,6 +281,7 @@ export class Game {
   }
 
   *choose(prompt, options, { timed = 0, def = 0 } = {}) {
+    if (this.roaming) this.lock(); // the arrows are the choice's now
     this.picked = null;
     this.sound.sting();
     this.text.choice(prompt, options, (i) => this.pick(i));
@@ -441,7 +478,7 @@ export class Game {
   updateFocus(dt) {
     const p = this.player;
     let best = null;
-    if (this.scene === 'street' && !this.locked && !this.text.choiceOpen && !this.autoWalk) {
+    if (this.scene === 'street' && !this.locked && !this.roaming && !this.text.choiceOpen && !this.autoWalk) {
       for (const t of this.level.things) {
         if (!t.enabled()) continue;
         if (t.y < p.y - 260 || t.y > p.y + 60) continue; // another floor
@@ -577,6 +614,16 @@ export class Game {
       if (la && this.time >= la.until) this.lookAt = null;
     }
 
+    this.gestures.update(dt);
+    const w0 = this.roaming?.who;
+    if (w0 && !w0.brain && w0.goal == null && Math.abs(p.x - w0.x) > 24 && !w0.override?.seat) {
+      const f = p.x > w0.x ? 1 : -1;
+      if (f !== w0.f) {
+        w0.rig.pivot?.();
+        w0.f = f;
+      }
+    }
+
     // the player
     if (this.autoWalk) {
       const done = p.goTo(this.autoWalk.x, dt, { run: this.autoWalk.run });
@@ -623,7 +670,7 @@ export class Game {
     this.tools(dt);
     this.updateFocus(dt);
     this.interact();
-    this.level.check(p.x);
+    if (!this.roaming) this.level.check(p.x);
     this.runner.update(dt);
     this.effects.update(dt);
     this.act.update?.(this, dt);
@@ -633,7 +680,9 @@ export class Game {
     // swings round gently when he turns
     const wantLead = p.f * 110 + clamp((p.vx || 0) * 0.16, -70, 70);
     this.lead = lerp(this.lead ?? wantLead, wantLead, 1 - Math.exp(-dt * 1.6));
-    const target = this.cameraTarget();
+    let target = this.cameraTarget();
+    const { look } = this.gestures;
+    if (look.x || look.y) target = { ...target, x: target.x + look.x, y: (target.y ?? -205) + look.y, view: (target.view ?? 1300) * (1 - 0.24 * (this.gestures.zoom || 0)) };
     this.sound.listenerX = this.cam.x;
     // a critically damped spring on each axis: it eases out of rest and into
     // place, with no jolt when the target jumps (a turn, an override)
@@ -712,11 +761,11 @@ export class Game {
 
   interact() {
     const p = this.player;
-    let t = !this.locked && this.scene === 'street' && !this.text.choiceOpen ? this.level.nearest(p.x, p.y) : null;
+    let t = !this.locked && !this.roaming && this.scene === 'street' && !this.text.choiceOpen ? this.level.nearest(p.x, p.y) : null;
     // (no hint for a thing while what Sami made of it is still floating over it)
     if (t && t === this.floatAt && !this.text.floatEl.hidden) t = null;
     if (!t) {
-      this.text.hint(0, 0, '', null);
+      if (!this.gestures.hint()) this.text.hint(0, 0, '', null);
       return;
     }
     const [u, v] = this.R.cam.toUv(t.x, t.y, this.R.W, this.R.H);
