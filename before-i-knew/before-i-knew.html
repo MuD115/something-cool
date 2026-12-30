@@ -5359,7 +5359,11 @@ class Text {
     const W = el.parentElement?.clientWidth || window.innerWidth;
     const side = (el.offsetWidth / 2 / W) * 100 + 1.5;
     const at = Math.min(98.5, Math.max(1.5, u * 100));
-    const left = Math.min(100 - side, Math.max(side, at));
+    // (on a phone, clear of the menu and skip buttons in their corner)
+    const skip = document.getElementById('t-skip');
+    const room = skip?.offsetWidth ? 3 + ((skip.offsetWidth + 6) / W) * 100 - 1.5 : 0;
+    const atLeft = room && skip.offsetLeft < W / 2;
+    const left = Math.min(100 - side - (atLeft ? 0 : room), Math.max(side + (atLeft ? room : 0), at));
     el.style.left = `${left}%`;
     // (its pointer still points at the thing)
     el.style.setProperty('--tip', `${Math.min(92, Math.max(8, 50 + ((at - left) / (2 * side - 3)) * 100))}%`);
