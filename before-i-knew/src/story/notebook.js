@@ -3,7 +3,7 @@
 // own key, so a new game doesn't wipe it; the menu reads it (main.js).
 
 const KEY = 'bik.collect';
-const empty = () => ({ people: {}, things: {}, photos: {}, endings: {} });
+const empty = () => ({ people: {}, things: {}, photos: {}, endings: {}, echoes: {} });
 
 function load() {
   try {
@@ -36,6 +36,8 @@ function add(kind, id, val = Date.now()) {
 export const notebook = () => data;
 export const onNewEntry = (fn) => (onNew = fn);
 export const seen = (id) => add('things', id);
+// Something he did that came back to him (echoes.js).
+export const echo = (id) => add('echoes', id);
 export const ending = (n) => add('endings', String(n));
 export const photo = (id, url) => add('photos', id, url || Date.now());
 
@@ -54,6 +56,13 @@ export const PEOPLE = [
   { id: 'maher', name: ['الضابط ماهر', 'Officer Maher'], note: ['على الحاجز، بالقماشة البيضا. وقّف وسمع.', 'At the checkpoint, at the white cloth. He stopped, and listened.'] },
   { id: 'medic', name: ['المسعف', 'The medic'], note: ['إيديه ما بتوقف. ما سألني شي.', 'His hands never stop. He didn’t ask me anything.'] },
   { id: 'teacher', name: ['الأستاذ', 'The teacher'], note: ['أستاذي بالمدرسة. قلّي اطوي الورقة وحطّها بجيبتك.', 'My teacher at school. Told me to fold the paper and put it in my pocket.'] },
+  { id: 'layla', name: ['ليلى', 'Layla'], note: ['بتعرف قدّيش كيلو حديد بكيس برغل. عمرها تسع سنين.', 'Knows how many kilos of iron make a bag of bulgur. She’s nine.'] },
+  { id: 'daughter', name: ['بنت الختيار', 'The old man’s daughter'], note: ['شربوا ولادها وناموا.', 'Her children drank, and slept.'] },
+  { id: 'chalk', name: ['رجل الطباشير', 'The man with the chalk'], note: ['بيعدّ القنّاص، مشان ولادو يقطعوا.', 'Counts the sniper, so his children can cross.'] },
+  { id: 'karim', name: ['أم كريم', 'Um Karim'], note: ['حافظة رسالة ابنها. وما خبّرتو عن أبوه.', 'Knows her son’s letter by heart. Hasn’t told him about his father.'] },
+  { id: 'gardener', name: ['صاحبة الجنينة', 'The gardener'], note: ['بتسقي بالليل. عطتني نعنع.', 'Waters by night. She gave me mint.'] },
+  { id: 'groom', name: ['أبو العريس', 'The groom’s father'], note: ['جوّز ابنو تحت الأرض، ووزّع حلوان عالطريق.', 'Married his son underground, and handed out sweets in the street.'] },
+  { id: 'jasmine', name: ['بيّاع الياسمين', 'The jasmine seller'], note: ['دمشق، ٢٠٠٩. كل خميس.', 'Damascus, 2009. Every Thursday.'] },
   { id: 'father', name: ['أبو سامي', 'Sami’s father'], note: ['أبي.', 'My father.'] },
 ];
 

@@ -280,7 +280,9 @@ export class Game {
     this.onScriptError?.(err);
   }
 
-  *choose(prompt, options, { timed = 0, def = 0 } = {}) {
+  // (aside: one of the small ones, off the story's own path)
+  *choose(prompt, options, { timed = 0, def = 0, aside = false } = {}) {
+    this.aside = aside;
     if (this.roaming) this.lock(); // the arrows are the choice's now
     this.picked = null;
     this.sound.sting();

@@ -18,6 +18,7 @@ import { ACT4 } from './story/act4.js';
 import { ACT2W } from './story/act2w.js';
 import { ACT2G } from './story/act2g.js';
 import { ENDINGS } from './story/endings.js';
+import { CAME_BACK } from './story/echoes.js';
 import { notebook, onNewEntry, ending as noteEnding, PEOPLE } from './story/notebook.js';
 import { NOTES } from './story/notes.js';
 import { NAMES } from './story/life-lines.js';
@@ -813,6 +814,10 @@ function storyPage(panel, m) {
     box.insertAdjacentHTML('beforeend', html);
   }
   if (!any) box.insertAdjacentHTML('beforeend', `<p class="menu-sub">${esc(t('storyNone'))}</p>`);
+
+  // what came back: small things done, and who remembered them
+  const back = Object.keys(notebook().echoes || {}).filter((id) => CAME_BACK[id]);
+  if (back.length) box.insertAdjacentHTML('beforeend', `<h3 class="menu-group">${esc(t('cameBack'))}</h3><p class="menu-sub">${esc(t('cameBackSub'))}</p><div class="story-notes"><ul>${back.map((id) => `<li><span${ar ? ' lang="ar" dir="rtl"' : ''}>${esc(CAME_BACK[id][ar ? 0 : 1])}</span></li>`).join('')}</ul></div>`);
 
   // what you noticed
   let notes = `<h3 class="menu-group">${esc(t('memories'))}</h3><p class="menu-sub">${esc(t('memoriesSub'))}</p>`;

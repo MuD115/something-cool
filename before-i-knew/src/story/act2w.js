@@ -11,6 +11,7 @@
 // Lines come from act2w-lines.js by key; prompts and objectives here are in
 // Modern Standard Arabic.
 
+import { addEchoes, addLetter } from './echoes.js';
 import { photo as notePhoto } from './notebook.js';
 import { addNotes, drawNotes } from './notes.js';
 import { POSES } from '../rigs/person.js';
@@ -106,10 +107,12 @@ export const ACT2W = {
     g.a.baker = actor(g, 'man3', XW.bakery + 110, { f: -1, o: { top: '#d8d0c0', beard: 'long', beardColor: '#cfc8bc' }, pose: { ...POSES.stand, torso: 0.25, armN: 0.9, foreN: 1.1 } });
     if (s.e_choice !== 'people') g.a.hanger = hanger(g);
 
+
     const cp = s.checkpoint;
     p.f = 1;
     if (cp === 'wallW') {
       g.a.metUmSaid = g.a.ate = true;
+      addEchoes(g, 'act2', { x: 2370 });
       p.place(XW.wall - 400);
     } else p.place(XW.start + 60);
     g.runner.run(this.open(g, cp !== 'wallW'));
@@ -201,6 +204,8 @@ export const ACT2W = {
     g.a.woman = null;
     g.a.hanger = hanger(g);
     g.a.baker = actor(g, 'man3', XW.bakery + 110, { f: -1, o: { top: '#d8d0c0', beard: 'long', beardColor: '#cfc8bc' }, pose: { ...POSES.stand, torso: 0.25, armN: 0.9, foreN: 1.1 } });
+    addLetter(g, 1370, () => !a.mem);
+    addEchoes(g, 'act2', { x: 2370 }); // between the bakery and the wall
     g.sound.ambience({ wind: 0.12, air: 0.3, crowd: 0.04 }, 0.8);
     a.k = 0.3;
     yield* fadeTo(g, 0, 0.9);

@@ -7,6 +7,7 @@
 // Every line comes from act2r-lines.js by key. Prompts, objectives and
 // choice labels here are in Modern Standard Arabic.
 
+import { addEchoes, addChalkMan, drawEchoes } from './echoes.js';
 import { LIGHTER, JOURNAL_PAGES } from './act2w.js';
 import { addNotes, drawNotes } from './notes.js';
 import { lerp, clamp } from '../engine/util.js';
@@ -78,7 +79,7 @@ export const ACT2R = {
     populate(g, [
       ['cook', 560, { f: 1 }],
       ['tap', 1880, { f: -1 }],
-      ['generator', 2140, { f: 1 }],
+      ['generator', 2020, { f: 1 }],
       ['hammer', 4120, { f: -1 }],
       ['chat', 4300, { f: 1 }],
     ]);
@@ -104,6 +105,8 @@ export const ACT2R = {
     const abu = g.npc('abuyazan', X.stop - 700, { f: 1 });
     abu.visible = false;
     Object.assign(g, { tyreMan, medic, guard, abu });
+    if (cp === 'south') addEchoes(g, 'act2', { x: 730 });
+    if (cp !== 'front') addChalkMan(g, 1700);
 
     // --- the collapsed wall: only a crawl gets under it ---
     L.ceiling(X.crawl[0], X.crawl[1], -58);
@@ -147,6 +150,7 @@ export const ACT2R = {
       yield () => g.player.x > X.start + 120;
       g.prompt(null);
       yield 4;
+      yield () => !g.speaking;
       g.sound.radio(3);
       line(g, 'radio_west');
     } else {
@@ -549,15 +553,21 @@ export const ACT2R = {
     const k = clamp((p.x - X.start) / (X.stop - X.start)) * 0.5;
     a.duskK = a.duskEnd ? lerp(a.duskK, 0.8, 1 - Math.exp(-dt * 0.35)) : Math.max(a.duskK, k);
 
-    // lane 2: at the window 6.5 s, away 3.5 s (forgiving: 5 and 5)
+    // lane 2: at the window 6.5 s, away 3.5 s (forgiving, or timed by the man
+    // with the chalk: 5 and 5)
     a.forgiving = g.settings.get('lanes') === 'forgiving';
     const c2 = a.t2 ? (g.time - a.t2) % 10 : 0;
-    const w2 = c2 < (a.forgiving ? 5 : 6.5) ? 1 : 0;
+    const w2 = c2 < (a.forgiving || a.counted ? 5 : 6.5) ? 1 : 0;
     if (a.radio2 && (w2 > 0.5) !== (a.watch2 > 0.5)) {
       g.sound.radio(1.6);
-      line(g, w2 ? 'radio_watch' : 'radio_away');
+      a.radioDue = true;
     }
     a.watch2 = w2;
+    // (once whoever is speaking has finished; and it says how things are now)
+    if (a.radioDue && g.time >= g.speechEnd) {
+      a.radioDue = false;
+      if (a.radio2) line(g, w2 ? 'radio_watch' : 'radio_away');
+    }
     // lane 3: the smoke thickens and thins on an 11 s cycle
     const c3 = a.t3 ? (g.time - a.t3) % 11 : 6;
     a.smoke = lerp(a.smoke, c3 < (a.forgiving ? 7.5 : 5.5) ? 1 : 0, 1 - Math.exp(-dt * 1.2));
@@ -605,6 +615,7 @@ export const ACT2R = {
 
   drawProps(R, g) {
     drawNotes(R, g, 'act2r');
+    drawEchoes(R, g);
   },
   draw(R, g) {
     drawStreet(R, g);

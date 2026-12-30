@@ -12,6 +12,7 @@
 // People are not drawn here: the story spawns them as rigs. World units, the
 // ground at y = 0, up is negative; 1 unit is about a centimetre.
 
+import { garland } from '../story/echoes.js';
 import { clamp, lerp, smooth, rng, mixc, hex, TAU } from '../engine/util.js';
 import * as T from './town.js';
 import { canopy } from './foliage.js';
@@ -3396,6 +3397,8 @@ export function drawUmAhmad(R, g, { t = g.time, light = 0, shirt = 0 } = {}) {
   R.paint((c) => {
     c.drawImage(photoCanvas(), P.x, P.y, P.w, P.h);
   });
+  // the jasmine he brought her every Thursday: the last of it
+  if (g.state?.jasmine) R.cast((c) => garland(c, P.x + P.w + 14, P.y - 6, 1.15, true));
   // when the sun finds it: the glass lights, the frame gilds, a warm bloom
   const catch_ = smooth(0.78, 1, l);
   if (catch_ > 0.005) {

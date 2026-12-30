@@ -39,7 +39,7 @@ window.bot = {
     if (g.text.choiceOpen) {
       this.wait += dt;
       if (this.wait > 0.8 && g.picked === null) {
-        const n = this.picks.length ? this.picks.shift() : 0;
+        const n = g.aside ? 0 : this.picks.length ? this.picks.shift() : 0;
         this.choices.push(n);
         g.pick(n);
       }

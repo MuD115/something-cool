@@ -21,6 +21,8 @@
 // act4-lines.js by key; prompts and objectives here are in Modern Standard
 // Arabic.
 
+import { echo } from './notebook.js';
+import { addEchoes, sayEcho } from './echoes.js';
 import { addNotes, drawNotes } from './notes.js';
 import { clamp, lerp } from '../engine/util.js';
 import { POSES } from '../rigs/person.js';
@@ -231,6 +233,7 @@ export const ACT4 = {
       ['ladder', 1990, { f: 1 }],
       ['tap', 2200, { f: 1 }],
     ]);
+    addEchoes(g, 'act4');
     yield* fadeTo(g, 0, 2);
     g.text.objective(OBJ.junction);
     g.lock(false);
@@ -451,6 +454,10 @@ export const ACT4 = {
       const film = new Film(g);
       film.shot({ x: NOMANS.body + 15, y: -170, view: 760 }, { secs: 6 });
       maher.f = -1;
+      // (the glass he put in front of Sami, and what became of it)
+      yield* sayEcho(g, s.drank_tea ? 'tea_yes' : 'tea_no');
+      echo(s.drank_tea ? 'tea' : 'cold');
+      yield 0.4;
       yield* say(g, 'back1');
       yield 0.8;
       yield* say(g, 'back2');

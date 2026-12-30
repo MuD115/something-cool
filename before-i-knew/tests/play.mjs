@@ -6,6 +6,9 @@
 //   node tests/play.mjs --only e2  only the runs whose name contains this
 import { launch, pool, ROOT } from './harness.mjs';
 import path from 'node:path';
+import fs from 'node:fs';
+
+const ECHOES = new Set([...fs.readFileSync(path.join(ROOT, 'src/story/echoes.js'), 'utf8').matchAll(/'([^']+)', [\d.]+(?:, '\w+')?\],/g)].map((m) => m[1]));
 
 const args = process.argv.slice(2);
 const has = (f) => args.includes(f);
@@ -67,9 +70,11 @@ const story = (name, picks, { acts = 9, ending = null, looks = true, skip = fals
       got = c.e;
       if (!c.next) break;
     }
-    const s = await page.evaluate(() => ({ cuts: window.bot.cuts, visited: window.bot.visited, helped: window.game.game.state.helped || [], met: window.game.game.state.met || [], drafts: window.game.text.log.filter((l) => l.draft).length }));
+    const s = await page.evaluate(() => ({ cuts: window.bot.cuts, visited: window.bot.visited, helped: window.game.game.state.helped || [], met: window.game.game.state.met || [], drafts: window.game.text.log.filter((l) => l.draft).map((l) => l.line[1]) }));
     if (ending && got !== ending) bad.push(`ending ${got}, not ${ending}`);
-    if (s.drafts) bad.push(`${s.drafts} lines marked [draft] in the log`);
+    // (echoes.js's lines are drafts until they've been read over; no others are)
+    const drafts = s.drafts.filter((l) => !ECHOES.has(l));
+    if (drafts.length) bad.push(`${drafts.length} lines marked [draft] in the log: ${drafts[0]}`);
     bad.push(...errors.map((e) => `error: ${e}`), ...(skip ? [] : s.cuts.map((c) => `cut: ${c}`)));
     await ctx.close();
     report(name, bad, `${cards} card${cards === 1 ? '' : 's'}${got ? `, ending ${got}` : ''}; helped ${s.helped.length}, met ${s.met.length}; ${s.visited.length} checkpoints`);

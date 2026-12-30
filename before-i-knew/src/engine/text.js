@@ -111,7 +111,8 @@ export class Text {
 
   // Is a line (spoken or floating) up?
   lineUp() {
-    return !this.sub.hidden || !this.floatEl.hidden;
+    // (a caption already fading isn't: held Skip would start its fade again)
+    return !this.sub.hidden || (!this.floatEl.hidden && !this.floatEl.classList.contains('out'));
   }
 
   // What Sami makes of a thing: a caption floating above it, not a subtitle.
@@ -190,7 +191,7 @@ export class Text {
 
   hideFloat() {
     const el = this.floatEl;
-    if (el.hidden) return;
+    if (el.hidden || el.classList.contains('out')) return;
     el.classList.add('out');
     clearTimeout(this.floatOutT);
     this.floatOutT = setTimeout(() => {

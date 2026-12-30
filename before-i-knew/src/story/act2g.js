@@ -11,6 +11,7 @@
 // Lines come from act2g-lines.js by key; prompts and objectives here are in
 // Modern Standard Arabic.
 
+import { addEchoes, addJasmine, sayEcho } from './echoes.js';
 import { LIGHTER, JOURNAL_PAGES } from './act2w.js';
 import { clamp } from '../engine/util.js';
 import { POSES, OUTFITS } from '../rigs/person.js';
@@ -203,10 +204,12 @@ export const ACT2G = {
     yield* say(g, 'always');
     // they walk together; he walks it
     a.follow = a.ahmad;
+    addJasmine(g, cc + 250);
     g.text.objective(OBJ.cafeteria);
     g.gate = (m) => Math.max(0, m) * 0.6;
     g.lock(false);
     yield () => p.x > cc - 200;
+    yield () => !g.speaking || p.x > CAFE_DOOR_X - 140;
     line(g, 'solves');
     yield () => p.x > CAFE_DOOR_X - 140;
     g.lock();
@@ -280,6 +283,8 @@ export const ACT2G = {
     s.choices.push(`F${i + 1}`);
     p.override = null;
     p.f = 1;
+    // Layla, on whichever way he goes
+    addEchoes(g, 'act2', { x: i === 0 ? 1090 : 330 });
     if (i === 0) {
       s.f_choice = 'umAhmad';
       s.um_ahmad_visited = true;
@@ -341,7 +346,9 @@ export const ACT2G = {
     um.override = { ...POSES.sitChair, head: -0.05, armN: 0.6, foreN: 1.4 };
     yield 1.2;
     // Ahmad on the wall above them, in his graduation cap
-    g.offer({ label: ['انظر إلى صورته', 'Look at his photograph'], at: [c - 98, -176], look: [c - 98, -190], secs: 3.4, times: Infinity, pose: { head: -0.42 } });
+    g.offer({ label: ['انظر إلى صورته', 'Look at his photograph'], at: [c - 98, -176], look: [c - 98, -190], secs: 3.4, times: Infinity, pose: { head: -0.42 }, mid: (n) => {
+      if (n === 1 && s.jasmine) g.runner.run(sayEcho(g, 'jasmine_5'));
+    } });
     yield* say(g, 'ahmad');
     yield 1;
     yield* say(g, 'mercy');
